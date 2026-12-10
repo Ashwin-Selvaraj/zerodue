@@ -23,6 +23,7 @@ class PairScreen extends StatefulWidget {
 class _PairScreenState extends State<PairScreen> {
   final _url = TextEditingController();
   final _code = TextEditingController();
+  final _web = TextEditingController();
   final _name = TextEditingController(text: 'My phone');
   bool _busy = false;
   String? _scanProblem;
@@ -31,6 +32,7 @@ class _PairScreenState extends State<PairScreen> {
   void dispose() {
     _url.dispose();
     _code.dispose();
+    _web.dispose();
     _name.dispose();
     super.dispose();
   }
@@ -38,7 +40,8 @@ class _PairScreenState extends State<PairScreen> {
   Future<void> _pair() async {
     setState(() => _busy = true);
     await widget.controller.pair(_url.text, _code.text,
-        _name.text.trim().isEmpty ? 'My phone' : _name.text.trim());
+        _name.text.trim().isEmpty ? 'My phone' : _name.text.trim(),
+        webUrl: _web.text.trim().isEmpty ? null : _web.text);
     if (mounted) setState(() => _busy = false);
   }
 
@@ -52,6 +55,7 @@ class _PairScreenState extends State<PairScreen> {
     }
     _url.text = qr.apiUrl;
     _code.text = qr.code;
+    if (qr.webUrl != null) _web.text = qr.webUrl!;
     setState(() => _scanProblem = null);
     await _pair();
   }
@@ -82,6 +86,19 @@ class _PairScreenState extends State<PairScreen> {
             decoration: const InputDecoration(
               labelText: 'Server address',
               hintText: 'https://api.example.com',
+              border: OutlineInputBorder(),
+            ),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _web,
+            keyboardType: TextInputType.url,
+            autocorrect: false,
+            decoration: const InputDecoration(
+              labelText: 'Web app address (optional)',
+              hintText: 'http://192.168.1.5:3000',
+              helperText:
+                  'Filled in by the QR code. Needed to show the app here.',
               border: OutlineInputBorder(),
             ),
           ),

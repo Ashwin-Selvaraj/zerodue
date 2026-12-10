@@ -82,12 +82,20 @@ void main() {
   }
 
   /// The home screen, rebuilt whenever the controller changes, as the real app does.
-  Widget homeApp() => MaterialApp(
-        home: ListenableBuilder(
-          listenable: controller,
-          builder: (context, _) => HomeScreen(controller: controller),
+  Widget homeApp({int tab = AppController.tabCaptures}) {
+    controller.showTab(tab);
+    return MaterialApp(
+      home: ListenableBuilder(
+        listenable: controller,
+        builder: (context, _) => HomeScreen(
+          controller: controller,
+          // a real web view cannot run in a widget test
+          webApp: (context, address, active, change) =>
+              Text('web app at $address (active: $active)'),
         ),
-      );
+      ),
+    );
+  }
 
   http.Response standard(http.BaseRequest r, Map<String, Object?>? b) =>
       switch (r.url.path) {
@@ -439,6 +447,70 @@ void main() {
           () => Future<void>.delayed(const Duration(milliseconds: 50)));
       await tester.pumpAndSettle();
       expect(find.text('You are offline.'), findsOneWidget);
+    });
+
+    testWidgets('pairing from a QR code that carries the web address saves it',
+        (tester) async {
+      await tester.pumpWidget(MaterialApp(
+        home: PairScreen(
+          controller: controller,
+          scan: (_) async =>
+              '{"apiUrl":"http://192.168.1.5:4000","code":"AB12CD34","webUrl":"http://192.168.1.5:3000"}',
+        ),
+      ));
+      await tester.tap(find.text('Scan QR code'));
+      await tester.pumpAndSettle();
+      expect(controller.webUrl, 'http://192.168.1.5:3000');
+    });
+
+    testWidgets('pairing by typing guesses the web address on the usual setup',
+        (tester) async {
+      await tester
+          .pumpWidget(MaterialApp(home: PairScreen(controller: controller)));
+      await tester.enterText(find.widgetWithText(TextField, 'Server address'),
+          'http://192.168.1.5:4000');
+      await tester.enterText(
+          find.widgetWithText(TextField, 'Pairing code'), 'AB12CD34');
+      await tester.tap(find.text('Pair'));
+      await tester.pumpAndSettle();
+      expect(controller.webUrl, 'http://192.168.1.5:3000');
+    });
+
+    testWidgets('the app tab asks for the web address when it is not known',
+        (tester) async {
+      await pairDirectly(); // paired without a web address
+      await tester.runAsync(controller.load);
+      await tester.pumpWidget(homeApp(tab: AppController.tabApp));
+      expect(find.text('Where is your ZeroDue web app?'), findsOneWidget);
+
+      await tester.enterText(
+          find.widgetWithText(TextField, 'Web app address'), 'ftp://nope');
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('That is not a web address'), findsOneWidget);
+
+      await tester.enterText(find.widgetWithText(TextField, 'Web app address'),
+          '192.168.1.5:3000');
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(controller.webUrl, 'http://192.168.1.5:3000');
+      expect(find.text('web app at http://192.168.1.5:3000 (active: true)'),
+          findsOneWidget);
+    });
+
+    testWidgets('the web address can be changed from the captures tab',
+        (tester) async {
+      await pairDirectly();
+      await SessionStore(store).save((await SessionStore(store).load())!
+          .withWebUrl('http://192.168.1.5:3000'));
+      await tester.runAsync(controller.load);
+      await tester.pumpWidget(homeApp());
+      expect(find.text('http://192.168.1.5:3000'), findsOneWidget);
+      await tester.ensureVisible(find.text('Change'));
+      await tester.tap(find.text('Change'));
+      await tester.pumpAndSettle();
+      expect(find.text('Where is your ZeroDue web app?'), findsOneWidget);
+      expect(find.text('Cancel'), findsOneWidget);
     });
   });
 }

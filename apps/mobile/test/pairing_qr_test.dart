@@ -17,6 +17,21 @@ void main() {
       expect(qr?.code, 'ab12cd34');
     });
 
+    test('reads the web app address when the code carries one', () {
+      final qr = parsePairingQr(
+          '{"apiUrl":"http://192.168.1.20:4000","code":"AB12CD34","webUrl":"http://192.168.1.20:3000/"}');
+      expect(qr?.webUrl, 'http://192.168.1.20:3000');
+      expect(
+          parsePairingQr('{"apiUrl":"https://a.example","code":"AB12CD34"}')
+              ?.webUrl,
+          isNull);
+      expect(
+          parsePairingQr(
+                  '{"apiUrl":"https://a.example","code":"AB12CD34","webUrl":"javascript:alert(1)"}')
+              ?.webUrl,
+          isNull);
+    });
+
     test('ignores anything that is not a pairing code', () {
       for (final raw in [
         '',

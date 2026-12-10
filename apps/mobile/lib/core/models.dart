@@ -96,6 +96,7 @@ class Session {
     required this.salt,
     this.allowList = defaultAllowList,
     this.quickPicks = const [],
+    this.webUrl,
   });
 
   static const defaultAllowList = ['*-ICICIB', '*-ICICIT', '*-ICICIS'];
@@ -109,6 +110,19 @@ class Session {
   final List<String> allowList;
   final List<QuickPick> quickPicks;
 
+  /// Where the ZeroDue web app is, so the app can show it inside itself. Null until it is known.
+  final String? webUrl;
+
+  Session withWebUrl(String? url) => Session(
+        apiUrl: apiUrl,
+        deviceToken: deviceToken,
+        deviceId: deviceId,
+        salt: salt,
+        allowList: allowList,
+        quickPicks: quickPicks,
+        webUrl: url,
+      );
+
   Session copyWith({List<String>? allowList, List<QuickPick>? quickPicks}) =>
       Session(
         apiUrl: apiUrl,
@@ -117,6 +131,7 @@ class Session {
         salt: salt,
         allowList: allowList ?? this.allowList,
         quickPicks: quickPicks ?? this.quickPicks,
+        webUrl: webUrl,
       );
 
   Map<String, Object> toJson() => {
@@ -126,6 +141,7 @@ class Session {
         'salt': salt,
         'allowList': allowList,
         'quickPicks': quickPicks.map((q) => q.toJson()).toList(),
+        if (webUrl != null) 'webUrl': webUrl!,
       };
 
   factory Session.fromJson(Map<String, Object?> json) => Session(
@@ -138,5 +154,6 @@ class Session {
         quickPicks: (json['quickPicks'] as List<Object?>? ?? [])
             .map((q) => QuickPick.fromJson((q! as Map).cast<String, Object?>()))
             .toList(),
+        webUrl: json['webUrl'] as String?,
       );
 }

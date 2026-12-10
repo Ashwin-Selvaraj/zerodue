@@ -5,8 +5,12 @@ import '../core/capture.dart';
 
 /// Setup checklist, what is waiting to send, and the last captured messages.
 class CapturesTab extends StatelessWidget {
-  const CapturesTab({super.key, required this.controller});
+  const CapturesTab(
+      {super.key, required this.controller, this.onChangeWebAddress});
   final AppController controller;
+
+  /// Opens the screen to change where the web app is; null hides the row.
+  final VoidCallback? onChangeWebAddress;
 
   static String _state(CaptureLogEntry e) => switch (e.state) {
         'sent' => 'Sent',
@@ -84,6 +88,16 @@ class CapturesTab extends StatelessWidget {
             subtitle: Text('${entry.sender} · ${_state(entry)}'),
           ),
         const SizedBox(height: 16),
+        if (onChangeWebAddress != null)
+          Card(
+            child: ListTile(
+              title: const Text('Web app address'),
+              subtitle: Text(controller.webUrl ?? 'Not set'),
+              trailing: TextButton(
+                  onPressed: onChangeWebAddress, child: const Text('Change')),
+            ),
+          ),
+        const SizedBox(height: 8),
         OutlinedButton(
             onPressed: controller.unpair,
             child: const Text('Unpair this phone')),

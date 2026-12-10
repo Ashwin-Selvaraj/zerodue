@@ -1,10 +1,15 @@
 import 'dart:convert';
 
+import 'web_address.dart';
+
 /// What the web app's pairing QR carries: where the server is, and the one-time code.
 class PairingQr {
-  const PairingQr(this.apiUrl, this.code);
+  const PairingQr(this.apiUrl, this.code, {this.webUrl});
   final String apiUrl;
   final String code;
+
+  /// Where the web app is, when the QR code says. Older codes do not.
+  final String? webUrl;
 }
 
 /// Reads the text of a scanned QR code, or returns null if it is not a ZeroDue pairing code
@@ -28,5 +33,7 @@ PairingQr? parsePairingQr(String raw) {
   }
   final cleanCode = code.trim();
   if (!RegExp(r'^[A-Za-z0-9]{4,16}$').hasMatch(cleanCode)) return null;
-  return PairingQr(apiUrl.trim(), cleanCode);
+  final web = decoded['webUrl'];
+  return PairingQr(apiUrl.trim(), cleanCode,
+      webUrl: web is String ? cleanWebAddress(web) : null);
 }

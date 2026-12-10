@@ -23,8 +23,8 @@ Future<void> main() async {
   final controller =
       AppController(CaptureService(store), const AndroidServices());
   await NotificationService.init(
-    onTap: (NotificationResponse response) =>
-        controller.showTab(1), // tapping the notification opens the inbox
+    onTap: (NotificationResponse response) => controller.showTab(
+        AppController.tabInbox), // a tapped notification opens the inbox
     onBackgroundAction: notificationAction,
   );
   runApp(ZeroDueApp(controller: controller));
@@ -75,7 +75,8 @@ class _ZeroDueAppState extends State<ZeroDueApp> with WidgetsBindingObserver {
         builder: (context, _) {
           final c = widget.controller;
           if (c.loading) {
-            return const Scaffold(body: Center(child: CircularProgressIndicator()));
+            return const Scaffold(
+                body: Center(child: CircularProgressIndicator()));
           }
           return c.paired
               ? HomeScreen(controller: c)

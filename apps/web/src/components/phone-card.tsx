@@ -50,7 +50,9 @@ export function PhoneCard() {
     setError(null);
     try {
       const made = await request<PairingCode>('/devices/pairing-codes', { method: 'POST' });
-      const qr = await QRCode.toDataURL(JSON.stringify(made.qrPayload), { margin: 1, width: 220 });
+      // webUrl lets the phone app show this web app inside itself
+      const payload = { ...made.qrPayload, webUrl: window.location.origin };
+      const qr = await QRCode.toDataURL(JSON.stringify(payload), { margin: 1, width: 220 });
       setPairing({ ...made, qr });
     } catch (e) {
       setError(messageFor(e, 'Could not make a pairing code.'));

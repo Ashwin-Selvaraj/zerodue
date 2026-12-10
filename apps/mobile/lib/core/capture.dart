@@ -9,6 +9,7 @@ import 'queue.dart';
 import 'session_store.dart';
 import 'sms_parser.dart';
 import 'store.dart';
+import 'web_address.dart';
 
 sealed class CaptureOutcome {
   const CaptureOutcome();
@@ -96,7 +97,8 @@ class CaptureService {
   /// True once the server has turned this phone's token away; pair again to continue.
   Future<bool> needsPairing() async => await _store.read(_revokedKey) == 'true';
 
-  Future<void> pair(String apiUrl, String code, String deviceName) async {
+  Future<void> pair(String apiUrl, String code, String deviceName,
+      {String? webUrl}) async {
     final url = ApiClient.clean(apiUrl);
     final paired = await _anonymous(url).pair(code, deviceName);
     await _sessions.save(
@@ -105,10 +107,21 @@ class CaptureService {
         deviceToken: paired.deviceToken,
         deviceId: paired.deviceId,
         salt: SessionStore.newSalt(),
+        webUrl: (webUrl == null ? null : cleanWebAddress(webUrl)) ??
+            guessWebAddress(url),
       ),
     );
     await _store.remove(_revokedKey);
     await refreshConfig();
+  }
+
+  /// Remembers where the web app is. Returns false when [raw] is not an address.
+  Future<bool> setWebUrl(String raw) async {
+    final session = await _sessions.load();
+    final address = cleanWebAddress(raw);
+    if (session == null || address == null) return false;
+    await _sessions.save(session.withWebUrl(address));
+    return true;
   }
 
   Future<void> unpair() async {

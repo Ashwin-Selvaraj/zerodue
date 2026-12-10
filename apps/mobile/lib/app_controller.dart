@@ -21,10 +21,29 @@ class AppController extends ChangeNotifier {
   DevicePermissions permissions = const DevicePermissions();
   String? error;
 
-  /// The tab to show (0 captures, 1 inbox, 2 test); set when a notification is tapped.
-  int tab = 0;
+  static const tabApp = 0;
+  static const tabCaptures = 1;
+  static const tabInbox = 2;
+  static const tabTest = 3;
+
+  /// The tab to show; set to the inbox when a notification is tapped.
+  int tab = tabApp;
 
   bool get paired => session != null;
+
+  /// Where the ZeroDue web app is, or null until it is known.
+  String? get webUrl => session?.webUrl;
+
+  /// Saves the web app's address. Returns a message when it is not a usable address, else null.
+  Future<String?> setWebUrl(String raw) async {
+    if (!await capture.setWebUrl(raw)) {
+      return 'That is not a web address. Try something like http://192.168.1.5:3000 '
+          'or https://app.example.com.';
+    }
+    session = await capture.session();
+    notifyListeners();
+    return null;
+  }
 
   /// Called when the app opens or comes back: reads anything the receiver kept, sends the queue,
   /// refreshes the allow-list and category buttons, and updates what is on screen.
@@ -69,11 +88,12 @@ class AppController extends ChangeNotifier {
     permissions = await device.permissions();
   }
 
-  Future<bool> pair(String apiUrl, String code, String deviceName) async {
+  Future<bool> pair(String apiUrl, String code, String deviceName,
+      {String? webUrl}) async {
     error = null;
     notifyListeners();
     try {
-      await capture.pair(apiUrl, code, deviceName);
+      await capture.pair(apiUrl, code, deviceName, webUrl: webUrl);
       await load();
       return true;
     } on ApiException catch (e) {
