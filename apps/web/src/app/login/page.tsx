@@ -8,6 +8,8 @@ import { useAuth } from '@/lib/auth-context';
 
 type Mode = 'login' | 'register';
 
+const MIN_PASSWORD_LENGTH = 10;
+
 export default function LoginPage() {
   const { status, login, register } = useAuth();
   const router = useRouter();
@@ -25,6 +27,13 @@ export default function LoginPage() {
     const email = String(form.get('email') ?? '').trim();
     const password = String(form.get('password') ?? '');
     const name = String(form.get('name') ?? '').trim();
+
+    if (mode === 'register' && password.length < MIN_PASSWORD_LENGTH) {
+      setError(
+        `Password is too short: use at least ${MIN_PASSWORD_LENGTH} characters (you typed ${password.length}).`,
+      );
+      return;
+    }
 
     setBusy(true);
     setError(null);
@@ -82,11 +91,15 @@ export default function LoginPage() {
             type="password"
             autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
             required
-            minLength={mode === 'register' ? 10 : undefined}
+            minLength={mode === 'register' ? MIN_PASSWORD_LENGTH : undefined}
+            aria-invalid={error?.startsWith('Password') ? true : undefined}
+            onChange={() => error?.startsWith('Password') && setError(null)}
             className={input}
           />
           {mode === 'register' && (
-            <span className="text-xs text-slate-500">At least 10 characters.</span>
+            <span className="text-xs text-slate-500">
+              At least {MIN_PASSWORD_LENGTH} characters.
+            </span>
           )}
         </label>
 

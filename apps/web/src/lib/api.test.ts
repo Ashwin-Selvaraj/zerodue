@@ -100,4 +100,27 @@ describe('api client', () => {
     await api.logout();
     expect(getAccessToken()).toBeNull();
   });
+
+  it('turns a 400 validation failure into a readable message', async () => {
+    fetchMock.mockResolvedValueOnce(
+      json(400, {
+        statusCode: 400,
+        message: 'Validation failed',
+        errors: [
+          { message: 'Use at least 10 characters', path: ['password'] },
+          { message: 'Invalid email', path: ['email'] },
+          { message: 'Invalid email', path: ['email'] },
+        ],
+      }),
+    );
+    await expect(request('/auth/register', { method: 'POST', body: '{}' })).rejects.toMatchObject({
+      status: 400,
+      message: 'Password: Use at least 10 characters. Email: Invalid email.',
+    });
+  });
+
+  it('falls back to the server message when a 400 has no field errors', async () => {
+    fetchMock.mockResolvedValueOnce(json(400, { message: 'Nope' }));
+    await expect(request('/x')).rejects.toMatchObject({ status: 400, message: 'Nope' });
+  });
 });

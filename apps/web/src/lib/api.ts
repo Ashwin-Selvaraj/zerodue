@@ -50,6 +50,28 @@ async function send(
   }
 }
 
+const FIELD_LABELS: Record<string, string> = {
+  email: 'Email',
+  password: 'Password',
+  name: 'Name',
+};
+
+/** Turns the server's list of field problems into one sentence a person can act on. */
+export function describeValidationErrors(body: unknown): string | null {
+  const errors = (body as { errors?: unknown } | undefined)?.errors;
+  if (!Array.isArray(errors)) return null;
+  const lines: string[] = [];
+  for (const issue of errors) {
+    const { message, path } = (issue ?? {}) as { message?: unknown; path?: unknown };
+    if (typeof message !== 'string' || !message) continue;
+    const field = Array.isArray(path) && typeof path[0] === 'string' ? path[0] : null;
+    const label = field ? (FIELD_LABELS[field] ?? null) : null;
+    const line = label ? `${label}: ${message}` : message;
+    if (!lines.includes(line)) lines.push(line);
+  }
+  return lines.length > 0 ? lines.join('. ') + '.' : null;
+}
+
 async function toApiError(res: Response): Promise<ApiError> {
   let body: unknown;
   try {
@@ -57,11 +79,10 @@ async function toApiError(res: Response): Promise<ApiError> {
   } catch {
     body = undefined;
   }
+  const raw = (body as { message?: unknown } | undefined)?.message;
   const message =
-    (body as { message?: unknown } | undefined)?.message &&
-    typeof (body as { message: unknown }).message === 'string'
-      ? (body as { message: string }).message
-      : `Request failed (${res.status})`;
+    (res.status === 400 ? describeValidationErrors(body) : null) ??
+    (typeof raw === 'string' && raw ? raw : `Request failed (${res.status})`);
   return new ApiError(res.status, message, body);
 }
 
