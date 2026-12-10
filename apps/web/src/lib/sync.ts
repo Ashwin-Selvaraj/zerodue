@@ -7,6 +7,7 @@ import {
 import { NetworkError, request } from './api';
 import { getDb, readMeta, writeMeta, type OutboxOp } from './db';
 import { getDeviceId } from './device';
+import { messageFor } from './errors';
 
 export type SyncStatus = 'idle' | 'syncing' | 'offline' | 'error';
 
@@ -186,7 +187,7 @@ export function syncNow(): Promise<void> {
       else
         setState({
           status: 'error',
-          error: error instanceof Error ? error.message : 'Sync failed',
+          error: messageFor(error, 'Sync failed. It will try again.'),
         });
     } finally {
       inFlight = null;

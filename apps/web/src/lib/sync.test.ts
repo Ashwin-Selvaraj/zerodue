@@ -173,7 +173,10 @@ describe('pushing', () => {
     server({ push: () => json({ message: 'Internal server error' }, 500) });
     await syncNow();
     expect(await getDb().outbox.count()).toBe(1);
-    expect(getSyncState()).toMatchObject({ status: 'error', error: 'Internal server error' });
+    expect(getSyncState()).toMatchObject({
+      status: 'error',
+      error: 'The server had a problem. Try again in a moment.',
+    });
   });
 
   it('does not lose an edit made while the push was in flight', async () => {

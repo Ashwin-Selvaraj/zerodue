@@ -16,6 +16,7 @@ import { ui } from '@/components/ui';
 import { nameMap } from '@/lib/categories';
 import { useAccounts, useCategories, useTransactions } from '@/lib/queries';
 import { bulkCategorise } from '@/lib/repo';
+import { attempt } from '@/lib/notices';
 
 const signed = (t: TransactionDto): number =>
   t.type === 'INCOME' ? t.amountPaise : t.type === 'EXPENSE' ? -t.amountPaise : 0;
@@ -56,7 +57,11 @@ export default function TransactionsPage() {
 
   async function applyBulk() {
     if (!bulkCategory || selected.size === 0) return;
-    await bulkCategorise([...selected], bulkCategory);
+    const done = await attempt(
+      () => bulkCategorise([...selected], bulkCategory),
+      'Could not change the categories.',
+    );
+    if (!done) return;
     setSelected(new Set());
     setSelecting(false);
     setBulkCategory('');

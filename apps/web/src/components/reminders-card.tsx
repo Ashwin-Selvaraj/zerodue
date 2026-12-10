@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { dismissReminder, payFromReminder, snoozeReminder, useReminders } from '@/lib/reminders';
 import { ui } from './ui';
+import { reportError } from '@/lib/notices';
 
 /** Bills that are due or coming up, with one-tap Mark paid, later and dismiss. */
 export function RemindersCard() {
@@ -16,6 +17,8 @@ export function RemindersCard() {
     try {
       await action();
       await refresh();
+    } catch (e) {
+      reportError(e, 'Could not update that reminder.');
     } finally {
       setBusy(null);
     }

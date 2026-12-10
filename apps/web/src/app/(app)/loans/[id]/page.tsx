@@ -30,6 +30,8 @@ import {
   setPlannedPayment,
   undoLastLoanMonth,
 } from '@/lib/repo-planning';
+import { messageFor } from '@/lib/errors';
+import { attempt } from '@/lib/notices';
 
 type Tab = 'schedule' | 'projection' | 'whatif';
 type LoanData = NonNullable<ReturnType<typeof useLoan>>;
@@ -170,7 +172,7 @@ function ScheduleTab({ data }: { data: LoanData }) {
       setPayText('');
       setInterestText('');
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not record the payment.');
+      setError(messageFor(e, 'Could not record the payment.'));
     }
   }
 
@@ -378,7 +380,10 @@ function ProjectionTab({
                       onBlur={(e) => {
                         const paise = money(e.target.value);
                         if (paise !== row.paymentPaise)
-                          void setPlannedPayment(data.loan.id, row.month, paise);
+                          void attempt(
+                            () => setPlannedPayment(data.loan.id, row.month, paise),
+                            'Could not save that payment.',
+                          );
                       }}
                       className={`min-h-11 w-28 rounded-lg border bg-transparent px-2 text-right ${
                         override ? 'border-teal-700' : 'border-slate-300 dark:border-slate-700'
@@ -396,7 +401,13 @@ function ProjectionTab({
         <button
           className={ui.secondary}
           onClick={() =>
-            manual.forEach((_, month) => void setPlannedPayment(data.loan.id, month, null))
+            void attempt(
+              () =>
+                Promise.all(
+                  [...manual.keys()].map((month) => setPlannedPayment(data.loan.id, month, null)),
+                ),
+              'Could not clear your payment changes.',
+            )
           }
         >
           Clear my payment changes
@@ -622,8 +633,10 @@ function WhatIfTab({
           onSubmit={(e) => {
             e.preventDefault();
             if (!name.trim()) return;
-            void saveScenario(data.loan.id, name.trim(), params);
-            setName('');
+            void attempt(
+              () => saveScenario(data.loan.id, name.trim(), params),
+              'Could not save the what-if.',
+            ).then((saved) => saved && setName(''));
           }}
         >
           <input

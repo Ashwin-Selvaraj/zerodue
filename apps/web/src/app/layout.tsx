@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import { APP_NAME, APP_TAGLINE } from '@zerodue/shared';
+import { Notices } from '@/components/notices';
 import { ServiceWorkerRegister } from '@/components/service-worker-register';
 import { AuthProvider } from '@/lib/auth-context';
 import './globals.css';
@@ -24,6 +25,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en-IN">
       <body className="min-h-screen bg-white text-slate-900 antialiased dark:bg-slate-950 dark:text-slate-100">
         <AuthProvider>{children}</AuthProvider>
+        <Notices />
         <ServiceWorkerRegister />
       </body>
     </html>

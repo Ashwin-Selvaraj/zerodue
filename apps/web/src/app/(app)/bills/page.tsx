@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { ui } from '@/components/ui';
 import { useAccounts, useOccurrences, useRecurringItems } from '@/lib/queries';
+import { attempt } from '@/lib/notices';
 import { markOccurrencePaid, skipOccurrence, unmarkOccurrence } from '@/lib/repo';
 
 const day = (iso: string) => formatDate(`${iso}T12:00:00+05:30`);
@@ -74,14 +75,16 @@ export default function BillsPage() {
                   <button
                     type="button"
                     className={ui.link + ' min-h-12 px-2'}
-                    onClick={() => void skipOccurrence(o.id)}
+                    onClick={() =>
+                      void attempt(() => skipOccurrence(o.id), 'Could not skip this bill.')
+                    }
                   >
                     Skip
                   </button>
                   <button
                     type="button"
                     className={ui.primary + ' !px-3'}
-                    onClick={() => void pay(o)}
+                    onClick={() => void attempt(() => pay(o), 'Could not mark this bill paid.')}
                     aria-label={`Mark ${o.name} paid`}
                   >
                     {o.kind === 'INCOME' ? 'Received' : 'Paid'}
@@ -91,7 +94,7 @@ export default function BillsPage() {
                 <button
                   type="button"
                   className={ui.link + ' min-h-12'}
-                  onClick={() => void unmarkOccurrence(o.id)}
+                  onClick={() => void attempt(() => unmarkOccurrence(o.id), 'Could not undo that.')}
                   aria-label={`Undo ${o.name}`}
                 >
                   Undo

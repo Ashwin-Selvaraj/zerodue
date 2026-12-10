@@ -11,6 +11,8 @@ import { ui } from '@/components/ui';
 import { typedToPaise } from '@/lib/amount';
 import { useAuth } from '@/lib/auth-context';
 import { getDb } from '@/lib/db';
+import { messageFor } from '@/lib/errors';
+import { attempt } from '@/lib/notices';
 import { useAccounts, useCategories, useOutboxCounts, useSyncState } from '@/lib/queries';
 import { deleteRecord, saveRecord } from '@/lib/repo';
 import { syncNow } from '@/lib/sync';
@@ -41,35 +43,45 @@ export default function MorePage() {
 
   async function addAccount(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const form = new FormData(event.currentTarget);
+    const element = event.currentTarget;
+    const form = new FormData(element);
     const name = String(form.get('name') ?? '').trim();
     if (!name) return setError('Give the account a name.');
     const balancePaise = typedToPaise(String(form.get('balance') ?? '').replace(/[,₹\s]/g, ''));
-    await saveRecord('account', {
-      name,
-      type: String(form.get('type')),
-      balancePaise,
-      balanceAsOf: new Date().toISOString().slice(0, 10),
-      archived: false,
-    });
-    setError(null);
-    event.currentTarget.reset();
+    try {
+      await saveRecord('account', {
+        name,
+        type: String(form.get('type')),
+        balancePaise,
+        balanceAsOf: new Date().toISOString().slice(0, 10),
+        archived: false,
+      });
+      setError(null);
+      element.reset();
+    } catch (e) {
+      setError(messageFor(e, 'Could not save the account.'));
+    }
   }
 
   async function addCategory(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const form = new FormData(event.currentTarget);
+    const element = event.currentTarget;
+    const form = new FormData(element);
     const name = String(form.get('name') ?? '').trim();
     if (!name) return setError('Give the category a name.');
-    await saveRecord('category', {
-      name,
-      kind: String(form.get('kind')),
-      parentId: null,
-      sortOrder: (categories?.length ?? 0) + 1,
-      quickPick: false,
-    });
-    setError(null);
-    event.currentTarget.reset();
+    try {
+      await saveRecord('category', {
+        name,
+        kind: String(form.get('kind')),
+        parentId: null,
+        sortOrder: (categories?.length ?? 0) + 1,
+        quickPick: false,
+      });
+      setError(null);
+      element.reset();
+    } catch (e) {
+      setError(messageFor(e, 'Could not save the category.'));
+    }
   }
 
   return (
@@ -115,7 +127,12 @@ export default function MorePage() {
                 <button
                   type="button"
                   className={ui.link}
-                  onClick={() => void getDb().outbox.delete(op.id!)}
+                  onClick={() =>
+                    void attempt(
+                      () => getDb().outbox.delete(op.id!),
+                      'Could not discard that change.',
+                    )
+                  }
                 >
                   Discard
                 </button>
@@ -148,7 +165,8 @@ export default function MorePage() {
                   type="button"
                   className={ui.link + ' min-h-12'}
                   onClick={() =>
-                    window.confirm(`Delete ${a.name}?`) && void deleteRecord('account', a.id)
+                    window.confirm(`Delete ${a.name}?`) &&
+                    void attempt(() => deleteRecord('account', a.id), `Could not delete ${a.name}.`)
                   }
                   aria-label={`Delete ${a.name}`}
                 >
@@ -198,7 +216,12 @@ export default function MorePage() {
                     type="checkbox"
                     className="h-5 w-5"
                     checked={c.quickPick}
-                    onChange={() => void saveRecord('category', { ...c, quickPick: !c.quickPick })}
+                    onChange={() =>
+                      void attempt(
+                        () => saveRecord('category', { ...c, quickPick: !c.quickPick }),
+                        'Could not change that category.',
+                      )
+                    }
                     aria-label={`${c.name} is a quick pick`}
                   />
                   Quick
@@ -207,7 +230,11 @@ export default function MorePage() {
                   type="button"
                   className={ui.link + ' min-h-12'}
                   onClick={() =>
-                    window.confirm(`Delete ${c.name}?`) && void deleteRecord('category', c.id)
+                    window.confirm(`Delete ${c.name}?`) &&
+                    void attempt(
+                      () => deleteRecord('category', c.id),
+                      `Could not delete ${c.name}.`,
+                    )
                   }
                   aria-label={`Delete ${c.name}`}
                 >
@@ -251,7 +278,7 @@ export default function MorePage() {
         <button
           type="button"
           className={ui.secondary + ' mt-3 w-full'}
-          onClick={() => void logout()}
+          onClick={() => void attempt(logout, 'Could not sign you out.')}
         >
           Sign out
         </button>

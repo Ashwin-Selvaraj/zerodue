@@ -8,6 +8,7 @@ import { ui } from '@/components/ui';
 import { typedToPaise } from '@/lib/amount';
 import { pickableCategories } from '@/lib/categories';
 import { useAccounts, useCategories } from '@/lib/queries';
+import { messageFor } from '@/lib/errors';
 import { createRecurringItem } from '@/lib/repo';
 
 const REMINDERS: Record<string, number[]> = { none: [], one: [1], two: [3, 1] };
@@ -56,7 +57,7 @@ export default function NewBillPage() {
       } as Parameters<typeof createRecurringItem>[0]);
       router.replace('/bills');
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not save');
+      setError(messageFor(e, 'Could not save the bill.'));
       setBusy(false);
     }
   }

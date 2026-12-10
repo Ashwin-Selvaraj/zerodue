@@ -22,6 +22,7 @@ import {
   type RestorePlan,
 } from '@/lib/data-export';
 import { downloadFile } from '@/lib/download';
+import { messageFor } from '@/lib/errors';
 import { ui } from './ui';
 
 const ENTITY_LABELS: Record<SyncEntity, string> = {
@@ -45,9 +46,6 @@ const ENTITY_LABELS: Record<SyncEntity, string> = {
 /** Lets Excel read the rupee and Indian-language text as UTF-8. */
 const BOM = String.fromCharCode(0xfeff);
 
-const messageOf = (error: unknown): string =>
-  error instanceof Error ? error.message : 'Something went wrong.';
-
 /** Export to a spreadsheet, an encrypted backup you keep yourself, and putting a backup back. */
 export function DataCard() {
   const [range, setRange] = useState<ExportRange>('month');
@@ -68,7 +66,7 @@ export function DataCard() {
       const done = await work();
       if (done) setStatus(done);
     } catch (e) {
-      setError(messageOf(e));
+      setError(messageFor(e));
     } finally {
       setBusy(false);
     }

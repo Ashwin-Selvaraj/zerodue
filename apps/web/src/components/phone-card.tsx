@@ -4,7 +4,8 @@ import { formatDateTime, type DeviceDto, type SmsParseResult } from '@zerodue/sh
 import QRCode from 'qrcode';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { formatINR } from '@zerodue/shared';
-import { request } from '@/lib/api';
+import { NetworkError, request } from '@/lib/api';
+import { messageFor } from '@/lib/errors';
 import { ui } from './ui';
 
 interface PairingCode {
@@ -23,8 +24,10 @@ export function PhoneCard() {
   const loadDevices = useCallback(async () => {
     try {
       setDevices(await request<DeviceDto[]>('/devices'));
-    } catch {
-      setDevices(null); // offline: the list needs the server
+    } catch (e) {
+      setDevices(null); // the list needs the server
+      if (!(e instanceof NetworkError))
+        setError(messageFor(e, 'Could not load your paired phones.'));
     }
   }, []);
   useEffect(() => {
@@ -49,13 +52,18 @@ export function PhoneCard() {
       const made = await request<PairingCode>('/devices/pairing-codes', { method: 'POST' });
       const qr = await QRCode.toDataURL(JSON.stringify(made.qrPayload), { margin: 1, width: 220 });
       setPairing({ ...made, qr });
-    } catch {
-      setError('Could not make a pairing code. Check you are online.');
+    } catch (e) {
+      setError(messageFor(e, 'Could not make a pairing code.'));
     }
   }
 
   async function revoke(id: string) {
-    await request<void>(`/devices/${id}`, { method: 'DELETE' }).catch(() => undefined);
+    setError(null);
+    try {
+      await request<void>(`/devices/${id}`, { method: 'DELETE' });
+    } catch (e) {
+      setError(messageFor(e, 'Could not remove that phone.'));
+    }
     await loadDevices();
   }
 
@@ -141,7 +149,7 @@ function TryMessage() {
     const form = new FormData(event.currentTarget);
     const body = String(form.get('body') ?? '').trim();
     const sender = String(form.get('sender') ?? '').trim();
-    if (!body) return;
+    if (!body) return setError('Paste a message to test first.');
     setError(null);
     try {
       setResult(
@@ -150,8 +158,8 @@ function TryMessage() {
           body: sender ? { body, sender } : { body },
         }),
       );
-    } catch {
-      setError('Could not test the message. Check you are online.');
+    } catch (e) {
+      setError(messageFor(e, 'Could not test the message.'));
     }
   }
 

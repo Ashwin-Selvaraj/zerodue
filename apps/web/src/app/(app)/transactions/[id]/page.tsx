@@ -8,6 +8,7 @@ import { ui } from '@/components/ui';
 import { typedToPaise } from '@/lib/amount';
 import { pickableCategories } from '@/lib/categories';
 import { useAccounts, useCategories, useTransaction } from '@/lib/queries';
+import { messageFor } from '@/lib/errors';
 import { deleteTransaction, updateTransaction } from '@/lib/repo';
 
 /** `datetime-local` wants the browser's local time without a zone. */
@@ -88,14 +89,18 @@ export default function EditTransactionPage() {
       });
       router.replace('/transactions');
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not save');
+      setError(messageFor(e, 'Could not save the changes.'));
     }
   }
 
   async function remove() {
     if (!window.confirm(`Delete this ${formatINR(transaction!.amountPaise)} transaction?`)) return;
-    await deleteTransaction(id);
-    router.replace('/transactions');
+    try {
+      await deleteTransaction(id);
+      router.replace('/transactions');
+    } catch (e) {
+      setError(messageFor(e, 'Could not delete the transaction.'));
+    }
   }
 
   return (

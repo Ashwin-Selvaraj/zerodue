@@ -8,6 +8,7 @@ import { ui } from '@/components/ui';
 import { typedToPaise } from '@/lib/amount';
 import { percentToBps } from '@/lib/format';
 import { createLoan } from '@/lib/repo-planning';
+import { messageFor } from '@/lib/errors';
 
 const money = (value: FormDataEntryValue | null): number =>
   typedToPaise(String(value ?? '').replace(/[,₹\s]/g, ''));
@@ -27,20 +28,24 @@ export default function NewLoanPage() {
     if (balance < 1) return setError('Enter what you owe today.');
     const emi = money(form.get('emi'));
     const day = Number(form.get('day'));
-    const loan = await createLoan({
-      name,
-      kind,
-      status: 'ACTIVE',
-      outstandingPaise: balance,
-      originalPaise: balance,
-      outstandingAsOf: String(form.get('asOf') || `${thisMonth}`),
-      annualRateBps: percentToBps(String(form.get('rate') ?? '')),
-      interestStartMonth: String(form.get('interestStart') || thisMonth).slice(0, 7) + '-01',
-      emiPaise: kind === 'EMI' && emi > 0 ? emi : null,
-      emiDueDay: kind === 'EMI' && day >= 1 && day <= 31 ? day : null,
-      paymentDay: kind === 'FLEXIBLE' && day >= 1 && day <= 31 ? day : null,
-    });
-    router.push(`/loans/${loan.id}`);
+    try {
+      const loan = await createLoan({
+        name,
+        kind,
+        status: 'ACTIVE',
+        outstandingPaise: balance,
+        originalPaise: balance,
+        outstandingAsOf: String(form.get('asOf') || `${thisMonth}`),
+        annualRateBps: percentToBps(String(form.get('rate') ?? '')),
+        interestStartMonth: String(form.get('interestStart') || thisMonth).slice(0, 7) + '-01',
+        emiPaise: kind === 'EMI' && emi > 0 ? emi : null,
+        emiDueDay: kind === 'EMI' && day >= 1 && day <= 31 ? day : null,
+        paymentDay: kind === 'FLEXIBLE' && day >= 1 && day <= 31 ? day : null,
+      });
+      router.push(`/loans/${loan.id}`);
+    } catch (e) {
+      setError(messageFor(e, 'Could not save the loan.'));
+    }
   }
 
   return (

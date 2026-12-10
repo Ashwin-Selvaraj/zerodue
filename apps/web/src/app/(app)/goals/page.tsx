@@ -15,6 +15,7 @@ import {
   receiveReceivable,
   undoReceive,
 } from '@/lib/repo-planning';
+import { messageFor } from '@/lib/errors';
 
 const money = (value: FormDataEntryValue | null): number =>
   typedToPaise(String(value ?? '').replace(/[,₹\s]/g, ''));
@@ -35,35 +36,45 @@ export default function GoalsPage() {
 
   async function newGoal(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const form = new FormData(event.currentTarget);
+    const element = event.currentTarget;
+    const form = new FormData(element);
     const name = String(form.get('name') ?? '').trim();
     const target = money(form.get('target'));
     if (!name || target < 1) return setError('Give the goal a name and an amount.');
-    await addGoal({
-      name,
-      targetAmountPaise: target,
-      targetDate: String(form.get('date') || '') || null,
-    });
-    setError(null);
-    event.currentTarget.reset();
+    try {
+      await addGoal({
+        name,
+        targetAmountPaise: target,
+        targetDate: String(form.get('date') || '') || null,
+      });
+      setError(null);
+      element.reset();
+    } catch (e) {
+      setError(messageFor(e, 'Could not save the goal.'));
+    }
   }
 
   async function newReceivable(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const form = new FormData(event.currentTarget);
+    const element = event.currentTarget;
+    const form = new FormData(element);
     const who = String(form.get('who') ?? '').trim();
     const amount = money(form.get('amount'));
     const date = String(form.get('date') ?? '');
     if (!who || amount < 1 || !date)
       return setError('Enter who, how much and the date you expect it.');
-    await addReceivable({
-      kind: form.get('kind') === 'EXPECTED_INCOME' ? 'EXPECTED_INCOME' : 'OWED_TO_ME',
-      counterparty: who,
-      amountPaise: amount,
-      expectedDate: date,
-    });
-    setError(null);
-    event.currentTarget.reset();
+    try {
+      await addReceivable({
+        kind: form.get('kind') === 'EXPECTED_INCOME' ? 'EXPECTED_INCOME' : 'OWED_TO_ME',
+        counterparty: who,
+        amountPaise: amount,
+        expectedDate: date,
+      });
+      setError(null);
+      element.reset();
+    } catch (e) {
+      setError(messageFor(e, 'Could not save that.'));
+    }
   }
 
   return (
@@ -173,20 +184,25 @@ export default function GoalsPage() {
                 className="flex flex-col gap-2"
                 onSubmit={async (event) => {
                   event.preventDefault();
-                  const form = new FormData(event.currentTarget);
+                  const element = event.currentTarget;
+                  const form = new FormData(element);
                   const isSelf = form.get('self') === 'on';
                   const who = String(form.get('who') ?? '').trim() || (isSelf ? 'Me' : '');
                   const amount = money(form.get('amount'));
                   if (!who || amount < 1)
                     return setError('Enter who is contributing and how much.');
-                  await addContribution({
-                    goalId: goal.id,
-                    contributor: who,
-                    isSelf,
-                    amountPaise: amount,
-                  });
-                  setError(null);
-                  event.currentTarget.reset();
+                  try {
+                    await addContribution({
+                      goalId: goal.id,
+                      contributor: who,
+                      isSelf,
+                      amountPaise: amount,
+                    });
+                    setError(null);
+                    element.reset();
+                  } catch (e) {
+                    setError(messageFor(e, 'Could not save the contribution.'));
+                  }
                 }}
               >
                 <div className="flex gap-2">

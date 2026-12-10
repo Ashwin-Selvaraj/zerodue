@@ -21,6 +21,7 @@ import {
   planImport,
   rowsBeforeBalanceDate,
 } from '@/lib/statement-import';
+import { messageFor } from '@/lib/errors';
 
 const FIELD_LABELS: Record<(typeof COLUMN_FIELDS)[number], string> = {
   date: 'Date',
@@ -78,19 +79,28 @@ export default function ImportPage() {
       );
       return;
     }
-    const text = await file.text();
-    if (text.includes('\u0000')) {
-      setError('This does not look like a text file. Export the statement as CSV.');
-      return;
+    try {
+      const text = await file.text();
+      if (text.includes('\u0000')) {
+        setError('This does not look like a text file. Export the statement as CSV.');
+        return;
+      }
+      const table = parseDelimited(text);
+      if (table.length === 0) {
+        setError('That file is empty.');
+        return;
+      }
+      const layout = detectLayout(table);
+      const known = await existingTransactions();
+      setRows(table);
+      setFileName(file.name);
+      setHeaderRow(layout?.headerRow ?? 0);
+      setMapping(layout?.mapping ?? emptyMapping());
+      setDetected(layout !== null);
+      setExisting(known);
+    } catch (e) {
+      setError(messageFor(e, 'That file could not be read.'));
     }
-    const table = parseDelimited(text);
-    const layout = detectLayout(table);
-    setRows(table);
-    setFileName(file.name);
-    setHeaderRow(layout?.headerRow ?? 0);
-    setMapping(layout?.mapping ?? emptyMapping());
-    setDetected(layout !== null);
-    setExisting(await existingTransactions());
   }
 
   function changeHeaderRow(next: number) {
@@ -112,7 +122,7 @@ export default function ImportPage() {
       setRows([]);
       setFileName(null);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'The import failed.');
+      setError(messageFor(e, 'The import failed. Nothing was lost; you can try again.'));
     } finally {
       setBusy(false);
       setProgress(null);

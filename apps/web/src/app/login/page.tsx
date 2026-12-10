@@ -3,8 +3,9 @@
 import { APP_NAME, APP_TAGLINE } from '@zerodue/shared';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, type FormEvent } from 'react';
-import { ApiError, NetworkError } from '@/lib/api';
+import { ApiError } from '@/lib/api';
 import { useAuth } from '@/lib/auth-context';
+import { messageFor } from '@/lib/errors';
 
 type Mode = 'login' | 'register';
 
@@ -42,11 +43,13 @@ export default function LoginPage() {
       else await register(email, password, name);
       router.replace('/');
     } catch (e) {
-      if (e instanceof NetworkError) setError('Cannot reach the server. Check your connection.');
-      else if (e instanceof ApiError && e.status === 429)
-        setError('Too many attempts. Wait a minute and try again.');
-      else if (e instanceof ApiError) setError(e.message);
-      else setError('Something went wrong. Try again.');
+      if (e instanceof ApiError && e.status === 401)
+        setError('Email or password is not right. Check them and try again.');
+      else if (e instanceof ApiError && e.status === 403)
+        setError('Creating accounts is turned off on this server.');
+      else if (e instanceof ApiError && e.status === 409)
+        setError('An account with this email already exists. Sign in instead.');
+      else setError(messageFor(e, 'Could not sign you in. Try again.'));
     } finally {
       setBusy(false);
     }

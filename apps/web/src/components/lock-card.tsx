@@ -11,6 +11,8 @@ import {
   tryPin,
   type LockSettings,
 } from '@/lib/app-lock';
+import { messageFor } from '@/lib/errors';
+import { attempt } from '@/lib/notices';
 import { LOCK_CHANGED, LOCK_NOW } from './lock-gate';
 import { ui } from './ui';
 
@@ -22,7 +24,7 @@ export function LockCard() {
 
   const load = useCallback(async () => setLock(await readLock()), []);
   useEffect(() => {
-    void load();
+    void attempt(load, 'Could not read the lock settings.');
   }, [load]);
 
   const changed = async () => {
@@ -36,35 +38,43 @@ export function LockCard() {
     const pin = String(form.get('pin') ?? '');
     if (!PIN_PATTERN.test(pin)) return setError('Use 4 to 12 digits.');
     if (pin !== String(form.get('again') ?? '')) return setError('The two PINs are different.');
-    await setPin(pin, Number(form.get('timeout') ?? 60));
-    setError(null);
-    setEditing(null);
-    await changed();
+    try {
+      await setPin(pin, Number(form.get('timeout') ?? 60));
+      setError(null);
+      setEditing(null);
+      await changed();
+    } catch (e) {
+      setError(messageFor(e, 'Could not turn on the lock.'));
+    }
   }
 
   async function confirmCurrent(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
-    const result = await tryPin(String(form.get('current') ?? ''));
-    if (!result.ok) {
-      setError(
-        result.reason === 'waiting'
-          ? `Too many tries. Wait ${Math.ceil(result.waitMs / 1000)} seconds.`
-          : 'That is not your PIN.',
-      );
-      return;
+    try {
+      const result = await tryPin(String(form.get('current') ?? ''));
+      if (!result.ok) {
+        setError(
+          result.reason === 'waiting'
+            ? `Too many tries. Wait ${Math.ceil(result.waitMs / 1000)} seconds.`
+            : 'That is not your PIN.',
+        );
+        return;
+      }
+      if (editing === 'off') {
+        await removeLock();
+      } else {
+        const pin = String(form.get('pin') ?? '');
+        if (!PIN_PATTERN.test(pin)) return setError('Use 4 to 12 digits.');
+        if (pin !== String(form.get('again') ?? '')) return setError('The two PINs are different.');
+        await setPin(pin, lock?.timeoutSec ?? 60);
+      }
+      setError(null);
+      setEditing(null);
+      await changed();
+    } catch (e) {
+      setError(messageFor(e, 'Could not change the lock.'));
     }
-    if (editing === 'off') {
-      await removeLock();
-    } else {
-      const pin = String(form.get('pin') ?? '');
-      if (!PIN_PATTERN.test(pin)) return setError('Use 4 to 12 digits.');
-      if (pin !== String(form.get('again') ?? '')) return setError('The two PINs are different.');
-      await setPin(pin, lock?.timeoutSec ?? 60);
-    }
-    setError(null);
-    setEditing(null);
-    await changed();
   }
 
   if (lock === undefined) return null;
@@ -122,10 +132,12 @@ export function LockCard() {
             <select
               value={lock.timeoutSec}
               className={ui.input}
-              onChange={async (e) => {
-                await setLockTimeout(Number(e.target.value));
-                await changed();
-              }}
+              onChange={(e) =>
+                void attempt(async () => {
+                  await setLockTimeout(Number(e.target.value));
+                  await changed();
+                }, 'Could not change the lock time.')
+              }
             >
               {TIMEOUT_CHOICES.map(([seconds, label]) => (
                 <option key={seconds} value={seconds}>

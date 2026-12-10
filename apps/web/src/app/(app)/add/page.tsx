@@ -6,6 +6,7 @@ import { chip, ui } from '@/components/ui';
 import { displayTyped, pressKey, typedToPaise } from '@/lib/amount';
 import { pickableCategories } from '@/lib/categories';
 import { readMeta, writeMeta } from '@/lib/db';
+import { messageFor } from '@/lib/errors';
 import { useAccounts, useCategories } from '@/lib/queries';
 import { addTransaction } from '@/lib/repo';
 
@@ -33,16 +34,20 @@ export default function QuickAddPage() {
   // Suggest the account and category you used last time.
   useEffect(() => {
     if (accountId || !accounts?.length) return;
-    void readMeta<string>('lastAccount').then((last) => {
-      setAccountId(accounts.some((a) => a.id === last) ? (last as string) : accounts[0]!.id);
-    });
+    void readMeta<string>('lastAccount')
+      .then((last) => {
+        setAccountId(accounts.some((a) => a.id === last) ? (last as string) : accounts[0]!.id);
+      })
+      .catch(() => setAccountId(accounts[0]!.id)); // only a suggestion: fall back to the first account
   }, [accounts, accountId]);
 
   useEffect(() => {
     setCategoryId('');
-    void readMeta<string>(`lastCategory:${type}`).then((last) => {
-      if (last && choices.some((c) => c.id === last)) setCategoryId(last);
-    });
+    void readMeta<string>(`lastCategory:${type}`)
+      .then((last) => {
+        if (last && choices.some((c) => c.id === last)) setCategoryId(last);
+      })
+      .catch(() => undefined); // only a suggestion: leave the category empty
     // choices is intentionally not a dependency: only re-suggest when the type changes or categories first load
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [type, categories !== undefined]);
@@ -50,7 +55,9 @@ export default function QuickAddPage() {
   const amountPaise = typedToPaise(typed);
 
   async function save() {
-    if (amountPaise < 1 || !accountId) return;
+    if (amountPaise < 1) return setError('Enter an amount greater than zero.');
+    if (!accountId)
+      return setError('Choose an account first. Add one under More if you have none.');
     setSaving(true);
     setError(null);
     try {
@@ -67,7 +74,7 @@ export default function QuickAddPage() {
       if (categoryId) await writeMeta(`lastCategory:${type}`, categoryId);
       router.replace('/transactions');
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not save');
+      setError(messageFor(e, 'Could not save the transaction.'));
       setSaving(false);
     }
   }
@@ -204,6 +211,10 @@ export default function QuickAddPage() {
       >
         {saving ? 'Saving…' : 'Save'}
       </button>
+      {!saving && amountPaise < 1 && <p className={ui.muted}>Enter an amount to save.</p>}
+      {!saving && amountPaise >= 1 && !accountId && (
+        <p className={ui.muted}>There is no account yet. Add one under More, then come back.</p>
+      )}
     </main>
   );
 }

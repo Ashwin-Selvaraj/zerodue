@@ -3,6 +3,8 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useAuth } from '@/lib/auth-context';
 import { getDb } from '@/lib/db';
+import { messageFor } from '@/lib/errors';
+import { attempt } from '@/lib/notices';
 import { isIdleTooLong, readLock, tryPin } from '@/lib/app-lock';
 import { ui } from './ui';
 
@@ -34,8 +36,9 @@ export function LockGate({ children }: { children: ReactNode }) {
       else if (!lock) setLocked(false);
       firstLoad.current = false;
     };
-    void load();
-    const onChanged = () => void load();
+    const safeLoad = () => attempt(load, 'Could not read the lock settings.');
+    void safeLoad();
+    const onChanged = () => void safeLoad();
     window.addEventListener(LOCK_CHANGED, onChanged);
     return () => {
       cancelled = true;
@@ -81,9 +84,16 @@ export function LockGate({ children }: { children: ReactNode }) {
     event.preventDefault();
     const form = event.currentTarget;
     setChecking(true);
-    const result = await tryPin(String(new FormData(form).get('pin') ?? ''));
-    setChecking(false);
-    form.reset();
+    let result: Awaited<ReturnType<typeof tryPin>>;
+    try {
+      result = await tryPin(String(new FormData(form).get('pin') ?? ''));
+    } catch (e) {
+      setMessage(messageFor(e, 'Could not check the PIN. Try again.'));
+      return;
+    } finally {
+      setChecking(false);
+      form.reset();
+    }
     if (result.ok) {
       lastActive.current = Date.now();
       setMessage(null);
@@ -98,16 +108,20 @@ export function LockGate({ children }: { children: ReactNode }) {
   }
 
   async function forgot() {
-    const waiting = await getDb().outbox.count();
-    const note = waiting
-      ? ` ${waiting} change${waiting === 1 ? ' has' : 's have'} not been sent yet and will be lost.`
-      : '';
-    if (
-      window.confirm(
-        `Sign out to reset the lock? This removes the copy stored on this device.${note}`,
-      )
-    ) {
-      await logout();
+    try {
+      const waiting = await getDb().outbox.count();
+      const note = waiting
+        ? ` ${waiting} change${waiting === 1 ? ' has' : 's have'} not been sent yet and will be lost.`
+        : '';
+      if (
+        window.confirm(
+          `Sign out to reset the lock? This removes the copy stored on this device.${note}`,
+        )
+      ) {
+        await logout();
+      }
+    } catch (e) {
+      setMessage(messageFor(e, 'Could not sign you out. Try again.'));
     }
   }
 

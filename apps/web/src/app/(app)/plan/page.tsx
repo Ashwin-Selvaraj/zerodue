@@ -10,6 +10,7 @@ import { writeMeta } from '@/lib/db';
 import { monthLabel } from '@/lib/format';
 import { BUFFER_KEY, SWEEP_LOAN_KEY, useLoans, usePlan } from '@/lib/queries';
 import { addAllocation } from '@/lib/repo-planning';
+import { attempt } from '@/lib/notices';
 
 const FLAG_TEXT = {
   SHORTFALL: 'Short this month',
@@ -45,14 +46,18 @@ export default function PlanPage() {
     month: string,
     target: 'LOAN' | 'RETURN_TO_SOURCE' | 'UNALLOCATED',
   ) {
-    await addAllocation({
-      recurringItemId: streamId,
-      target,
-      loanId: target === 'LOAN' ? sweepLoan?.id : null,
-      startMonth: month,
-      endsWhenLoanCleared: true,
-      priority: 100,
-    });
+    await attempt(
+      () =>
+        addAllocation({
+          recurringItemId: streamId,
+          target,
+          loanId: target === 'LOAN' ? sweepLoan?.id : null,
+          startMonth: month,
+          endsWhenLoanCleared: true,
+          priority: 100,
+        }),
+      'Could not save that choice.',
+    );
   }
 
   return (

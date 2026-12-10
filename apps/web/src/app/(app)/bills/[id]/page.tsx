@@ -7,6 +7,7 @@ import { useState, type FormEvent } from 'react';
 import { ui } from '@/components/ui';
 import { typedToPaise } from '@/lib/amount';
 import { useRecurringItem } from '@/lib/queries';
+import { messageFor } from '@/lib/errors';
 import { deleteRecurringItem, saveRecord, setAmountFrom } from '@/lib/repo';
 
 export default function BillDetailPage() {
@@ -42,25 +43,38 @@ export default function BillDetailPage() {
     const name = String(form.get('name') ?? '').trim();
     const endDate = String(form.get('endDate') ?? '');
     if (!name) return setError('Give the bill a name.');
-    await saveRecord('recurringItem', { ...item, name, endDate: endDate || null });
-    setError(null);
+    try {
+      await saveRecord('recurringItem', { ...item, name, endDate: endDate || null });
+      setError(null);
+    } catch (e) {
+      setError(messageFor(e, 'Could not save the bill.'));
+    }
   }
 
   async function changeAmount(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const form = new FormData(event.currentTarget);
+    const element = event.currentTarget;
+    const form = new FormData(element);
     const amountPaise = typedToPaise(String(form.get('amount') ?? '').replace(/[,₹\s]/g, ''));
     const from = String(form.get('from') ?? '');
     if (amountPaise < 1 || !from) return setError('Enter an amount and the date it starts from.');
-    await setAmountFrom(id, from, amountPaise);
-    setError(null);
-    event.currentTarget.reset();
+    try {
+      await setAmountFrom(id, from, amountPaise);
+      setError(null);
+      element.reset();
+    } catch (e) {
+      setError(messageFor(e, 'Could not change the amount.'));
+    }
   }
 
   async function remove() {
     if (!window.confirm(`Delete "${item.name}" and its upcoming due dates?`)) return;
-    await deleteRecurringItem(id);
-    router.replace('/bills');
+    try {
+      await deleteRecurringItem(id);
+      router.replace('/bills');
+    } catch (e) {
+      setError(messageFor(e, 'Could not delete the bill.'));
+    }
   }
 
   return (

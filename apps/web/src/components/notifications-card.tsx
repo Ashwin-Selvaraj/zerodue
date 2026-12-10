@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { disablePush, enablePush, getPushState, type PushState } from '@/lib/push';
 import { ui } from './ui';
+import { messageFor } from '@/lib/errors';
 
 const TEXT: Record<PushState, string> = {
   unsupported:
@@ -20,7 +21,9 @@ export function NotificationsCard() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    void getPushState().then(setState);
+    void getPushState()
+      .then(setState)
+      .catch(() => setState('unsupported'));
   }, []);
 
   async function toggle() {
@@ -30,9 +33,9 @@ export function NotificationsCard() {
       if (state === 'on') await disablePush();
       else await enablePush();
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not change notifications.');
+      setError(messageFor(e, 'Could not change notifications.'));
     } finally {
-      setState(await getPushState());
+      setState(await getPushState().catch(() => 'unsupported' as const));
       setBusy(false);
     }
   }
