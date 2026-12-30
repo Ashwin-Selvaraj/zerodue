@@ -62,6 +62,12 @@ const additionalData = (version: number, iterations: number, salt: string): Uint
   encoder.encode(`${BACKUP_FORMAT}|${version}|PBKDF2-SHA256|${iterations}|${salt}`);
 
 async function deriveKey(passphrase: string, salt: Uint8Array, iterations: number) {
+  if (!globalThis.crypto?.subtle) {
+    throw new BackupError(
+      'UNSUPPORTED',
+      'Encrypted backups need a secure connection (https, or localhost). They are not available over plain http on a home network.',
+    );
+  }
   const material = await crypto.subtle.importKey(
     'raw',
     encoder.encode(passphrase.normalize('NFKC')),

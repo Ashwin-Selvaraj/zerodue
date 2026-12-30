@@ -17,6 +17,7 @@ dependencies:
   permission_handler: ^13.0.2
   shared_preferences: ^2.5.6
   webview_flutter: ^4.14.1
+  webview_flutter_android: ^4.14.1
 
 dev_dependencies:
   flutter_test:

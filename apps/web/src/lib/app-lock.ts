@@ -32,6 +32,11 @@ const fromBase64 = (text: string): Uint8Array =>
   Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
 
 async function hashPin(pin: string, salt: Uint8Array, iterations: number): Promise<string> {
+  if (!crypto.subtle) {
+    throw new Error(
+      'The app lock needs a secure connection (https, or localhost). It is not available over plain http on a home network.',
+    );
+  }
   const material = await crypto.subtle.importKey(
     'raw',
     new TextEncoder().encode(pin),

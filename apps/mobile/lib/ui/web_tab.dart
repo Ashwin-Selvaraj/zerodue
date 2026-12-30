@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:webview_flutter/webview_flutter.dart';
+import 'package:webview_flutter_android/webview_flutter_android.dart';
 
 import '../core/web_address.dart';
 
@@ -70,6 +71,13 @@ class _WebAppTabState extends State<WebAppTab> {
           },
         ),
       );
+    final platform = _web.platform;
+    if (platform is AndroidWebViewController) {
+      // the web app and its API are on different ports; let the API's sign-in cookie through
+      AndroidWebViewCookieManager(
+              const PlatformWebViewCookieManagerCreationParams())
+          .setAcceptThirdPartyCookies(platform, true);
+    }
     _open();
   }
 

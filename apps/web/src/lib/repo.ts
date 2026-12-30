@@ -9,6 +9,7 @@ import {
 import { getDb, type OutboxOp, type ZeroDueDB } from './db';
 import { getDeviceId } from './device';
 import { scheduleSync } from './sync';
+import { uuid } from './uuid';
 
 /**
  * Every write goes to the local database first and joins the outbox, so the app works the same offline.
@@ -62,7 +63,7 @@ export async function saveRecord(entity: SyncEntity, data: Record<string, unknow
   const table = db.tableFor(entity);
   const deviceId = await getDeviceId();
   const now = new Date().toISOString();
-  const id = typeof data.id === 'string' ? data.id : crypto.randomUUID();
+  const id = typeof data.id === 'string' ? data.id : uuid();
   let saved!: Row;
 
   await db.transaction('rw', [table, db.outbox], async () => {

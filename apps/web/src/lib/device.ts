@@ -1,9 +1,10 @@
 import { DEVICE_ID_KEY, getDb } from './db';
+import { uuid } from './uuid';
 
 let cached: string | undefined;
 
 function newId(): string {
-  return crypto.randomUUID();
+  return uuid();
 }
 
 /** A stable id for this browser, sent with every sync so the server can attribute writes. */

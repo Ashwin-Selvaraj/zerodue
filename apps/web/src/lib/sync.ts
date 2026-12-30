@@ -184,11 +184,13 @@ export function syncNow(): Promise<void> {
       setState({ status: 'idle', lastSyncedAt });
     } catch (error) {
       if (error instanceof NetworkError) setState({ status: 'offline' });
-      else
+      else {
+        console.error('Sync failed', error);
         setState({
           status: 'error',
           error: messageFor(error, 'Sync failed. It will try again.'),
         });
+      }
     } finally {
       inFlight = null;
     }
