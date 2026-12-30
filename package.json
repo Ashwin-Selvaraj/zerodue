@@ -10,6 +10,7 @@
   "scripts": {
     "dev": "turbo run dev --filter=@zerodue/web --filter=@zerodue/api",
     "build": "turbo run build",
+    "serve": "turbo run build --filter=@zerodue/web --filter=@zerodue/api && pnpm --parallel --filter @zerodue/web --filter @zerodue/api start",
     "test": "turbo run test",
     "lint": "turbo run lint",
     "format": "prettier --write .",

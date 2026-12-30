@@ -55,6 +55,8 @@ openssl rand -base64 48               # JWT_ACCESS_SECRET / JWT_REFRESH_SECRET
 npx web-push generate-vapid-keys      # VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY (M5)
 ```
 
+**Faster screens (and the phone).** `pnpm dev` compiles each screen the first time you open it and sends large unoptimised files, so moving between tabs can take seconds, especially over Wi-Fi to a phone. For everyday use, or for testing on your phone, stop `pnpm dev` and run `pnpm serve` instead: it builds both apps once, then starts them in production mode on the same ports (3000 and 4000), where screens open in a few milliseconds. Re-run it after you change code. `NEXT_PUBLIC_API_URL` is read when the web app is built, so change it in `apps/web/.env.local` before running `pnpm serve`.
+
 Open <http://localhost:3000>, choose **Create an account**, and sign in. Set `ALLOW_SIGNUP=false` once your account exists.
 
 ## Scripts
