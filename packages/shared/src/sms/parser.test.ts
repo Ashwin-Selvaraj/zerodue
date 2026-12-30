@@ -18,6 +18,13 @@ describe('senderAllowed', () => {
     expect(senderAllowed('ICICIB', ALLOW)).toBe(false);
   });
 
+  it('ignores the one-letter category some operators add after the sender name', () => {
+    expect(senderAllowed('AX-ICICIT-S', ALLOW)).toBe(true);
+    expect(senderAllowed('AX-ICICIT-s', ALLOW)).toBe(true);
+    expect(senderAllowed('AX-ICICIT-SS', ALLOW)).toBe(false);
+    expect(senderAllowed('AX-HDFCBK-S', ALLOW)).toBe(false);
+  });
+
   it('treats other characters in a pattern literally', () => {
     expect(senderAllowed('A.B', ['A.B'])).toBe(true);
     expect(senderAllowed('AXB', ['A.B'])).toBe(false);

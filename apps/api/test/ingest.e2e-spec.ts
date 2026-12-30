@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { createTestApp, idByName, registerUser, resetDatabase, type TestUser } from './helpers';
+import { DEFAULT_ALLOW_LIST } from '../src/ingest/allow-list';
 
 type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -384,7 +385,7 @@ describe('phone pairing and SMS capture (e2e)', () => {
     it('hands the phone its allow-list and buttons, and takes a changed list', async () => {
       const phone = await pairPhone();
       const first = (await http().get('/ingest/config').set(phone.auth).expect(200)).body;
-      expect(first.allowList).toEqual(['*-ICICIB', '*-ICICIT', '*-ICICIS']);
+      expect(first.allowList).toEqual(DEFAULT_ALLOW_LIST);
       expect(first.quickPicks).toHaveLength(4);
       await prisma().userSettings.upsert({
         where: { userId: user.id },

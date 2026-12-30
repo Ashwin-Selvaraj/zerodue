@@ -28,11 +28,18 @@ export type IgnoreReason = 'NOT_ALLOWED_SENDER' | 'OTP' | 'NO_AMOUNT' | 'NO_DIRE
 export type SmsParseResult =
   { kind: 'payment'; payment: ParsedPayment } | { kind: 'ignored'; reason: IgnoreReason };
 
-/** Sender patterns use `*` as "anything", e.g. `*-ICICIB` matches `VM-ICICIB`. Case does not matter. */
+/**
+ * Sender patterns use `*` as "anything", e.g. `*-ICICIB` matches `VM-ICICIB`. Case does not matter.
+ * Indian telecom operators sometimes add a one-letter category to the sender (`AX-ICICIT-S`), so a
+ * trailing `-S`, `-T`, `-P` or `-G` is ignored when matching: `*-ICICIT` matches both forms.
+ */
 export function senderAllowed(sender: string, patterns: string[]): boolean {
+  const full = sender.trim();
+  const candidates = [full, full.replace(/-[a-z]$/i, '')];
   return patterns.some((pattern) => {
     const escaped = pattern.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*');
-    return new RegExp(`^${escaped}$`, 'i').test(sender.trim());
+    const regex = new RegExp(`^${escaped}$`, 'i');
+    return candidates.some((candidate) => regex.test(candidate));
   });
 }
 

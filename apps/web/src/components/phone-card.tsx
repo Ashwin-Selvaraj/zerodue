@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { formatINR } from '@zerodue/shared';
 import { NetworkError, request } from '@/lib/api';
 import { messageFor } from '@/lib/errors';
+import { SenderList } from './sender-list';
 import { ui } from './ui';
 
 interface PairingCode {
@@ -128,6 +129,8 @@ export function PhoneCard() {
           ))}
         </ul>
       )}
+
+      <SenderList />
 
       <TryMessage />
     </section>

@@ -14,7 +14,7 @@ object NativeQueue {
     private const val ALLOW = "allow"
 
     /** Used until the app has fetched your own list from the server. */
-    private val DEFAULT_ALLOW = listOf("*-ICICIB", "*-ICICIT", "*-ICICIS")
+    private val DEFAULT_ALLOW = listOf("*-ICICI*", "*-SBI*", "*-BOB*", "*-BARODA*", "*-KVB*", "*-KARUR*")
 
     private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
@@ -60,9 +60,19 @@ object NativeQueue {
         return (0 until list.length()).map { list.getString(it) }
     }
 
-    /** `*` matches anything, case does not matter: the same rule the Dart and web readers use. */
-    fun allowed(context: Context, sender: String): Boolean = allowList(context).any { pattern ->
-        val regex = pattern.split("*").joinToString(".*") { Regex.escape(it) }
-        Regex("^$regex$", RegexOption.IGNORE_CASE).matches(sender.trim())
+    /**
+     * `*` matches anything, case does not matter: the same rule the Dart and web readers use.
+     * A trailing one-letter category some operators add (`AX-ICICIT-S`) is ignored when matching.
+     */
+    fun allowed(context: Context, sender: String): Boolean {
+        val full = sender.trim()
+        val candidates = listOf(full, full.replace(Regex("-[A-Za-z]$"), ""))
+        return allowList(context).any { pattern ->
+            val regex = Regex(
+                "^" + pattern.split("*").joinToString(".*") { Regex.escape(it) } + "$",
+                RegexOption.IGNORE_CASE,
+            )
+            candidates.any { regex.matches(it) }
+        }
     }
 }

@@ -47,6 +47,10 @@ void main() {
       expect(senderAllowed('VM-ICICIB', allowList), isTrue);
       expect(senderAllowed(' vk-icicis ', allowList), isTrue);
       expect(senderAllowed('VM-ICICIBX', allowList), isFalse);
+      // operators sometimes add a one-letter category after the name
+      expect(senderAllowed('AX-ICICIT-S', allowList), isTrue);
+      expect(senderAllowed('AX-ICICIT-s', allowList), isTrue);
+      expect(senderAllowed('AX-HDFCBK-S', allowList), isFalse);
       expect(senderAllowed('ICICIB', allowList), isFalse);
     });
 

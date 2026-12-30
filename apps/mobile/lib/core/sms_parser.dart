@@ -92,10 +92,18 @@ class SmsReading {
 }
 
 /// Sender patterns use `*` as "anything", e.g. `*-ICICIB` matches `VM-ICICIB`. Case does not matter.
+/// Operators sometimes add a one-letter category (`AX-ICICIT-S`), so a trailing `-S`, `-T`, `-P` or
+/// `-G` is ignored when matching: `*-ICICIT` matches both forms.
 bool senderAllowed(String sender, List<String> patterns) {
+  final full = sender.trim();
+  final candidates = [
+    full,
+    full.replaceFirst(RegExp(r'-[a-z]$', caseSensitive: false), ''),
+  ];
   return patterns.any((pattern) {
     final escaped = RegExp.escape(pattern).replaceAll(r'\*', '.*');
-    return RegExp('^$escaped\$', caseSensitive: false).hasMatch(sender.trim());
+    final regex = RegExp('^$escaped\$', caseSensitive: false);
+    return candidates.any(regex.hasMatch);
   });
 }
 

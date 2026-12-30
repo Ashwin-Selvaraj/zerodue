@@ -2,13 +2,14 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import type { UserSettings } from '@prisma/client';
 import type { MeResponse, UpdateUserSettingsInput, UserSettingsDto } from '@zerodue/shared';
 import { toUserDto } from '../auth/auth.service';
+import { effectiveAllowList } from '../ingest/allow-list';
 import { PrismaService } from '../prisma/prisma.service';
 
 function toSettingsDto(s: UserSettings): UserSettingsDto {
   return {
     interestRounding: s.interestRounding,
     storeRawSms: s.storeRawSms,
-    smsSenderAllowList: s.smsSenderAllowList,
+    smsSenderAllowList: effectiveAllowList(s.smsSenderAllowList),
     dedupeWindowMins: s.dedupeWindowMins,
     cashBufferPaise: s.cashBufferPaise,
     forecastMonths: s.forecastMonths,

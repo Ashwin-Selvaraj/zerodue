@@ -4,6 +4,7 @@ import request from 'supertest';
 import { AppModule } from '../src/app.module';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { configureApp } from '../src/setup-app';
+import { DEFAULT_ALLOW_LIST } from '../src/ingest/allow-list';
 
 const credentials = { email: 'ashwin@example.com', password: 'correct-horse-battery' };
 
@@ -123,7 +124,7 @@ describe('ZeroDue auth + users (e2e)', () => {
       expect(me.body.settings).toEqual({
         interestRounding: 'ROUND_HALF_UP_RUPEE',
         storeRawSms: false,
-        smsSenderAllowList: ['*-ICICIB', '*-ICICIT', '*-ICICIS'],
+        smsSenderAllowList: DEFAULT_ALLOW_LIST,
         dedupeWindowMins: 10,
         cashBufferPaise: 0,
         forecastMonths: 12,

@@ -9,10 +9,10 @@ import {
 } from '@zerodue/shared';
 import { Clock } from '../common/clock';
 import { PrismaService } from '../prisma/prisma.service';
+import { effectiveAllowList } from './allow-list';
 import { RecordsService, type WriteContext } from '../records/records.service';
 
 const DEFAULT_WINDOW_MINS = 10;
-export const DEFAULT_ALLOW_LIST = ['*-ICICIB', '*-ICICIT', '*-ICICIS'];
 
 type TxnRow = Prisma.TransactionGetPayload<{ include: { sources: true } }>;
 
@@ -42,7 +42,7 @@ export class IngestService {
   async settings(userId: string) {
     const row = await this.prisma.userSettings.findUnique({ where: { userId } });
     return {
-      allowList: row?.smsSenderAllowList ?? DEFAULT_ALLOW_LIST,
+      allowList: effectiveAllowList(row?.smsSenderAllowList),
       windowMins: row?.dedupeWindowMins ?? DEFAULT_WINDOW_MINS,
       storeRawSms: row?.storeRawSms ?? false,
     };

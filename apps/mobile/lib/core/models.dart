@@ -99,7 +99,14 @@ class Session {
     this.webUrl,
   });
 
-  static const defaultAllowList = ['*-ICICIB', '*-ICICIT', '*-ICICIS'];
+  static const defaultAllowList = [
+    '*-ICICI*',
+    '*-SBI*',
+    '*-BOB*',
+    '*-BARODA*',
+    '*-KVB*',
+    '*-KARUR*',
+  ];
 
   final String apiUrl;
   final String deviceToken;
