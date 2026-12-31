@@ -1,0 +1,17 @@
+# For a server that already has a web server (Caddy) on ports 80 and 443 and other apps on it.
+# Our own Caddy is switched off, and the app and API listen only on this machine (127.0.0.1), on
+# ports 3100 and 4100, so the existing Caddy can pass the two names on to them.
+#   docker compose -f docker-compose.prod.yml -f docker-compose.shared.yml --env-file .env up -d --pull always
+# Then add the two entries from deploy/Caddyfile.shared to the existing Caddyfile.
+services:
+  caddy:
+    profiles: ['own-caddy']
+  web:
+    ports:
+      - '127.0.0.1:3100:3000'
+  api:
+    ports:
+      - '127.0.0.1:4100:4000'
+  postgres:
+    # small settings, because the server is small and shared
+    command: postgres -c shared_buffers=32MB -c max_connections=20 -c work_mem=2MB

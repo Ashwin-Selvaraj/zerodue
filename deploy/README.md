@@ -46,6 +46,18 @@ curl https://zerodue-api.ashontech.in/health        # {"service":"ZeroDue API","
 
 The API applies database migrations every time it starts. Caddy fetches the HTTPS certificates on its own once both names point at the server and ports 80 and 443 are open.
 
+### If the server already has Caddy (or another web server) on ports 80 and 443
+
+Our own Caddy would clash with it, so switch ours off and let the existing one pass the two names on:
+
+```bash
+docker compose -f docker-compose.prod.yml -f docker-compose.shared.yml --env-file .env up -d --pull always
+sudo nano /etc/caddy/Caddyfile      # add the two entries from Caddyfile.shared at the bottom
+sudo systemctl reload caddy
+```
+
+The app then listens on `127.0.0.1:3100` and the API on `127.0.0.1:4100`, reachable only from the server itself. Use the same `-f` pair whenever you update. Create the two DNS records first, or the certificates cannot be issued.
+
 ## 3. First use
 
 1. Open `https://zerodue.ashontech.in`, create your account.

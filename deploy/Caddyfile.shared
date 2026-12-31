@@ -1,0 +1,12 @@
+# Add these two entries to the Caddyfile you already have (usually /etc/caddy/Caddyfile),
+# then:  sudo systemctl reload caddy
+# Caddy gets the HTTPS certificates by itself once both names point at this server.
+zerodue.ashontech.in {
+	encode gzip
+	reverse_proxy localhost:3100
+}
+
+zerodue-api.ashontech.in {
+	encode gzip
+	reverse_proxy localhost:4100
+}
