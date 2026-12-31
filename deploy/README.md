@@ -27,12 +27,12 @@ cp .env.example .env
 
 Edit `.env`:
 
-| Setting                                   | What to put                                                                                |
-| ----------------------------------------- | ------------------------------------------------------------------------------------------ |
-| `WEB_DOMAIN`, `API_DOMAIN`                | already set to your two names                                                              |
-| `POSTGRES_PASSWORD`                       | `openssl rand -base64 32`                                                                  |
-| `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET` | two different values from `openssl rand -base64 48`; the API refuses placeholders          |
-| `VAPID_*` (optional)                      | `npx web-push generate-vapid-keys`; without them reminders show in the app but not as push |
+| Setting                                   | What to put                                                                                 |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------- |
+| `WEB_DOMAIN`, `API_DOMAIN`                | already set to your two names                                                               |
+| `POSTGRES_PASSWORD`                       | `openssl rand -hex 24` (letters and digits only, so it is safe inside the database address) |
+| `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET` | two different values from `openssl rand -base64 48`; the API refuses placeholders           |
+| `VAPID_*` (optional)                      | `npx web-push generate-vapid-keys`; without them reminders show in the app but not as push  |
 
 The web image has the API address baked in when CI builds it (`https://zerodue-api.ashontech.in`). If you ever change the API name, set a repository variable `API_URL` in GitHub (**Settings → Secrets and variables → Actions → Variables**) and push again. For push notifications also set a variable `VAPID_PUBLIC_KEY` there.
 
