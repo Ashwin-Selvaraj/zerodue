@@ -1,7 +1,9 @@
 name: zerodue
 
 # Production stack: Postgres (private), the API, the web app, and Caddy in front with automatic HTTPS.
-# Run from this folder:  docker compose -f docker-compose.prod.yml --env-file .env up -d --build
+# Run from this folder:  docker compose -f docker-compose.prod.yml --env-file .env up -d --pull always
+# The api and web images are built by CI and published to the GitHub container registry, so a small server never has to build.
+# To build them on the server instead, add:  -f docker-compose.build.yml  and use --build.
 # See deploy/README.md for the full steps.
 
 services:
@@ -22,9 +24,7 @@ services:
       retries: 10
 
   api:
-    build:
-      context: ..
-      dockerfile: apps/api/Dockerfile
+    image: ghcr.io/ashwin-selvaraj/zerodue-api:${ZERODUE_TAG:-latest}
     restart: unless-stopped
     depends_on:
       postgres:
@@ -57,12 +57,7 @@ services:
       start_period: 30s
 
   web:
-    build:
-      context: ..
-      dockerfile: apps/web/Dockerfile
-      args:
-        NEXT_PUBLIC_API_URL: https://${API_DOMAIN}
-        NEXT_PUBLIC_VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
+    image: ghcr.io/ashwin-selvaraj/zerodue-web:${ZERODUE_TAG:-latest}
     restart: unless-stopped
     depends_on:
       - api
