@@ -134,12 +134,177 @@ describe('phone pairing and SMS capture (e2e)', () => {
       expect(Object.keys(res.body.items[0]).sort()).toEqual(['id', 'name', 'parentId']);
     });
 
+    it('lets a phone add an expense category, once, and shows it in the full list', async () => {
+      const phone = await pairPhone();
+      const made = await http()
+        .post('/categories/from-phone')
+        .set(phone.auth)
+        .send({ name: '  Pet care ' })
+        .expect(201);
+      expect(made.body).toEqual({ id: expect.any(String), name: 'Pet care' });
+
+      // the same name again (any case) returns the same category instead of a copy
+      const again = await http()
+        .post('/categories/from-phone')
+        .set(phone.auth)
+        .send({ name: 'PET CARE' })
+        .expect(201);
+      expect(again.body.id).toBe(made.body.id);
+
+      const list = await http().get('/categories/for-expenses').set(phone.auth).expect(200);
+      expect(list.body.items.filter((c: Json) => c.name === 'Pet care')).toHaveLength(1);
+
+      // it is an expense category, and not one of the notification buttons
+      const all = (await http().get('/categories').set(user.auth).expect(200)).body as Json[];
+      expect(all.find((c) => c.id === made.body.id)).toMatchObject({
+        kind: 'EXPENSE',
+        quickPick: false,
+      });
+
+      await http().post('/categories/from-phone').set(phone.auth).send({ name: '   ' }).expect(400);
+      await http().post('/categories/from-phone').set(phone.auth).send({}).expect(400);
+    });
+
+    describe('cash taken out at an ATM', () => {
+      const atm = (parsed: Json = {}, overrides: Json = {}) =>
+        event(
+          {
+            amountPaise: 500_000,
+            merchant: undefined,
+            accountTail: '123',
+            cashWithdrawal: true,
+            ...parsed,
+          },
+          overrides,
+        );
+      const bank = async () =>
+        (
+          await http()
+            .post('/accounts')
+            .set(user.auth)
+            .send({ name: 'ICICI salary', type: 'BANK', last4: '0123' })
+            .expect(201)
+        ).body as Json;
+
+      it('is a move from the bank to Cash, not spending', async () => {
+        const phone = await pairPhone();
+        const account = await bank();
+        const cash = (await http().get('/accounts').set(user.auth)).body.find(
+          (a: Json) => a.type === 'CASH',
+        );
+        const result = await send(phone, atm());
+        expect(result).toMatchObject({
+          status: 'POSTED',
+          cashWithdrawal: true,
+          title: '₹5,000 withdrawn and moved to Cash',
+        });
+        const [txn] = await transactions();
+        expect(txn).toMatchObject({
+          type: 'TRANSFER',
+          amountPaise: 500_000,
+          accountId: account.id,
+          toAccountId: cash.id,
+          status: 'POSTED',
+          note: 'ATM withdrawal',
+        });
+        // it needs no category and is not in the inbox
+        const inbox = (await http().get('/transactions/uncategorised').set(phone.auth)).body;
+        expect(inbox.count).toBe(0);
+      });
+
+      it('never warns about spending, even for a large withdrawal', async () => {
+        const phone = await pairPhone();
+        await bank();
+        await http()
+          .patch('/me/settings')
+          .set(user.auth)
+          .send({ monthlyIncomePaise: 1_000_000, alertSensitivity: 'EARLY' })
+          .expect(200);
+        // ₹5,000 of a ₹10,000 income would be a warning if it counted as spending
+        expect((await send(phone, atm())).warning ?? null).toBeNull();
+        expect((await send(phone, atm({ amountPaise: 900_000 }))).warning ?? null).toBeNull();
+        const all = await transactions();
+        expect(all).toHaveLength(2);
+        expect(all.every((t) => t.type === 'TRANSFER')).toBe(true);
+      });
+
+      it('falls back to an ordinary expense when there is only the Cash account', async () => {
+        const phone = await pairPhone();
+        const result = await send(phone, atm());
+        expect(result).toMatchObject({ status: 'PENDING_CATEGORY', type: 'EXPENSE' });
+        expect(result.cashWithdrawal ?? false).toBe(false);
+        expect((await transactions())[0]).toMatchObject({ type: 'EXPENSE' });
+      });
+    });
+
+    it('lets a phone list income categories and add one under Income', async () => {
+      const phone = await pairPhone();
+      const list = await http().get('/categories/for-income').set(phone.auth).expect(200);
+      const names = list.body.items.map((c: Json) => c.name);
+      expect(names).toEqual(
+        expect.arrayContaining([
+          'Salary',
+          'Freelance / one-time',
+          'Family support',
+          'From brother',
+        ]),
+      );
+      expect(names).not.toContain('Income'); // the group itself is not a choice
+      expect(names).not.toContain('Fuel');
+
+      const made = (
+        await http()
+          .post('/categories/from-phone')
+          .set(phone.auth)
+          .send({ name: 'Rent received', kind: 'INCOME' })
+          .expect(201)
+      ).body;
+      const all = (await http().get('/categories').set(user.auth).expect(200)).body as Json[];
+      const income = all.find((c) => c.name === 'Income')!;
+      expect(all.find((c) => c.id === made.id)).toMatchObject({
+        kind: 'INCOME',
+        parentId: income.id,
+      });
+      const again = (
+        await http()
+          .post('/categories/from-phone')
+          .set(phone.auth)
+          .send({ name: 'rent received', kind: 'INCOME' })
+          .expect(201)
+      ).body;
+      expect(again.id).toBe(made.id);
+      // an income name does not stand in for an expense category of the same name, or the reverse
+      const expense = (
+        await http()
+          .post('/categories/from-phone')
+          .set(phone.auth)
+          .send({ name: 'Rent received' })
+          .expect(201)
+      ).body;
+      expect(expense.id).not.toBe(made.id);
+
+      // money received can be filed under it from the phone
+      const payment = await send(
+        phone,
+        event({ direction: 'CREDIT', merchant: 'BROTHER', amountPaise: 2_000_000 }),
+      );
+      await http()
+        .post(`/transactions/${payment.transactionId}/categorise`)
+        .set(phone.auth)
+        .send({ categoryId: made.id, via: 'FLUTTER' })
+        .expect(200);
+      const filed = (await http().get(`/transactions/${payment.transactionId}`).set(user.auth))
+        .body;
+      expect(filed).toMatchObject({ categoryId: made.id, status: 'POSTED', type: 'INCOME' });
+    });
+
     it('limits a phone to capture, categorising and the inbox', async () => {
       const phone = await pairPhone();
       for (const path of [
         '/ingest/config',
         '/categories/quick-picks',
         '/categories/for-expenses',
+        '/categories/for-income',
         '/transactions/uncategorised',
       ]) {
         await http().get(path).set(phone.auth).expect(200);
@@ -176,7 +341,7 @@ describe('phone pairing and SMS capture (e2e)', () => {
       expect(result.quickPicks.map((q: Json) => q.name)).toEqual([
         'Fuel',
         'Food & going out',
-        'Card',
+        'Groceries',
         'Misc',
       ]);
       const [txn] = await transactions();

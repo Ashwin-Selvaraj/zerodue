@@ -43,7 +43,7 @@ export function useReminders(): {
 
   const refresh = useCallback(async () => {
     try {
-      const rows = await request<Reminder[]>('/reminders');
+      const rows = await request<Reminder[]>('/reminders', { quiet: true });
       const occurrences = await getDb().occurrences.toArray();
       setReminders(visibleReminders(rows, occurrences));
       setError(null);

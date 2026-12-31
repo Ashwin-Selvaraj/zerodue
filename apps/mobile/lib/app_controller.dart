@@ -77,6 +77,8 @@ class AppController extends ChangeNotifier {
     for (final result in results) {
       final plan = planNotification(result);
       if (plan != null) await device.notify(plan);
+      final warning = planWarning(result);
+      if (warning != null) await device.notify(warning);
     }
   }
 
@@ -127,6 +129,39 @@ class AppController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// A page of the web app to go to inside the App tab (for example `/savings`), until it has opened.
+  final webNavigation = ValueNotifier<String?>(null);
+
+  /// A spending warning was tapped: show the savings screen of the web app.
+  void openSavings() {
+    tab = tabApp;
+    webNavigation.value = '/savings';
+    notifyListeners();
+  }
+
+  /// The payment a tapped notification asked about, until the screen has opened it.
+  String? paymentToOpen;
+
+  /// A notification was tapped: go to the Inbox and ask about that payment.
+  void openPayment(String transactionId) {
+    tab = tabInbox;
+    paymentToOpen = transactionId;
+    notifyListeners();
+  }
+
+  /// Hands over the payment to open, once.
+  String? takePaymentToOpen() {
+    final id = paymentToOpen;
+    paymentToOpen = null;
+    return id;
+  }
+
+  /// Re-reads the counts after something was categorised, so the Inbox updates.
+  Future<void> reloadCounts() async {
+    await _refresh();
+    notifyListeners();
+  }
+
   void showTab(int index) {
     tab = index;
     notifyListeners();
@@ -152,6 +187,56 @@ class AppController extends ChangeNotifier {
   Future<List<QuickPick>> expenseCategories() async {
     try {
       return await capture.expenseCategories();
+    } on OfflineException {
+      throw const InboxUnavailable('You are offline.');
+    } on ApiException catch (e) {
+      throw InboxUnavailable(e.message);
+    }
+  }
+
+  /// Active projects a payment can be put in.
+  Future<List<PhoneProject>> activeProjects() async {
+    try {
+      return await capture.activeProjects();
+    } on OfflineException {
+      throw const InboxUnavailable('You are offline.');
+    } on ApiException catch (e) {
+      throw InboxUnavailable(e.message);
+    }
+  }
+
+  /// Returns a message when the project could not be set, or null.
+  Future<String?> setProject(String transactionId, String? projectId,
+      {String? stage}) async {
+    try {
+      await capture.setProject(transactionId, projectId, stage: stage);
+      return null;
+    } on OfflineException {
+      return 'No connection. Try again when you are online.';
+    } on ApiException catch (e) {
+      return e.message;
+    }
+  }
+
+  /// The categories for money received (salary, freelance, from family...).
+  Future<List<QuickPick>> incomeCategories() async {
+    try {
+      return await capture.incomeCategories();
+    } on OfflineException {
+      throw const InboxUnavailable('You are offline.');
+    } on ApiException catch (e) {
+      throw InboxUnavailable(e.message);
+    }
+  }
+
+  /// Adds a category typed on the phone. Throws [InboxUnavailable] with a message when it fails.
+  Future<QuickPick> addCategory(String name, {bool income = false}) async {
+    try {
+      final made = await capture.addCategory(name, income: income);
+      if (made == null) {
+        throw const InboxUnavailable('This phone is not paired.');
+      }
+      return made;
     } on OfflineException {
       throw const InboxUnavailable('You are offline.');
     } on ApiException catch (e) {

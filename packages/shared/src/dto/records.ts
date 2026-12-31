@@ -50,6 +50,13 @@ export const accountInputSchema = z.object({
   balanceAsOf: dateOnlySchema.nullish(),
   creditLimitPaise: paiseSchema.nullish(),
   archived: z.boolean().default(false),
+  /** Credit cards: the statement is generated on some day from the start to the end day (1-31). */
+  statementWindowStartDay: z.number().int().min(1).max(31).nullish(),
+  statementWindowEndDay: z.number().int().min(1).max(31).nullish(),
+  /** The day of the month the bill is due, after the statement. */
+  paymentDueDay: z.number().int().min(1).max(31).nullish(),
+  /** Statement dates the person has confirmed, YYYY-MM-DD. */
+  statementDates: z.array(dateOnlySchema).max(120).optional(),
 });
 export const accountSchema = accountInputSchema
   .required({ balancePaise: true, archived: true })
@@ -148,6 +155,11 @@ const transactionFields = z.object({
   loanId: uuidSchema.nullish(),
   receivableId: uuidSchema.nullish(),
   goalContributionId: uuidSchema.nullish(),
+  /** The project (car, home build, trip) this spending belongs to, and the stage within it. */
+  projectId: uuidSchema.nullish(),
+  projectStage: z.string().trim().min(1).max(60).nullish(),
+  /** A one-off the person does not want counted against the monthly spending room. */
+  oneOff: z.boolean().optional(),
 });
 
 function checkTransfer(
@@ -340,6 +352,7 @@ export const syncEntities = [
   'goal',
   'goalContribution',
   'allocationRule',
+  'project',
 ] as const;
 export type SyncEntity = (typeof syncEntities)[number];
 export const syncEntitySchema = z.enum(syncEntities);

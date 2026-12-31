@@ -27,6 +27,20 @@ export const userSettingsSchema = z.object({
   dedupeWindowMins: z.number().int().min(1).max(120),
   cashBufferPaise: z.number().int().min(0),
   forecastMonths: z.number().int().min(1).max(36),
+  /** Savings plan: what you expect each cycle, the target, and what is already set aside. */
+  monthlyIncomePaise: z.number().int().min(0).max(2_147_483_647).nullable(),
+  savingsTargetPaise: z.number().int().min(0).max(2_147_483_647).nullable(),
+  savingsSavedPaise: z.number().int().min(0).max(2_147_483_647),
+  /** The month the target must be reached by, YYYY-MM. */
+  savingsDeadlineMonth: z
+    .string()
+    .regex(/^\d{4}-(0[1-9]|1[0-2])$/)
+    .nullable(),
+  /** The day the spending cycle starts: 1 for the calendar month, or the salary day. */
+  cycleStartDay: z.number().int().min(1).max(31),
+  alertSensitivity: z.enum(['OFF', 'RELAXED', 'BALANCED', 'EARLY']),
+  /** Warn on every payment once the spending room is nearly used, not just at the thresholds. */
+  alertEveryPayment: z.boolean(),
 });
 export type UserSettingsDto = z.infer<typeof userSettingsSchema>;
 

@@ -6,6 +6,8 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { ApiError } from '@/lib/api';
 import { useAuth } from '@/lib/auth-context';
 import { messageFor } from '@/lib/errors';
+import { Spinner } from '@/components/loading';
+import { LogoMark } from '@/components/logo';
 
 type Mode = 'login' | 'register';
 
@@ -61,6 +63,7 @@ export default function LoginPage() {
   return (
     <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center gap-6 px-4 py-8">
       <header className="text-center">
+        <LogoMark size={80} animated={busy} className="mx-auto mb-2" />
         <h1 className="text-3xl font-semibold">{APP_NAME}</h1>
         <p className="mt-1 text-slate-600 dark:text-slate-400">{APP_TAGLINE}</p>
       </header>
@@ -118,9 +121,18 @@ export default function LoginPage() {
         <button
           type="submit"
           disabled={busy}
-          className="min-h-12 rounded-xl bg-teal-700 px-4 font-medium text-white disabled:opacity-60"
+          className="min-h-12 rounded-xl bg-teal-700 px-4 font-medium text-white disabled:opacity-60 dark:bg-teal-400 dark:text-slate-950"
         >
-          {busy ? 'Please wait…' : mode === 'login' ? 'Sign in' : 'Create account'}
+          {busy ? (
+            <>
+              <Spinner />
+              Please wait…
+            </>
+          ) : mode === 'login' ? (
+            'Sign in'
+          ) : (
+            'Create account'
+          )}
         </button>
       </form>
 

@@ -88,6 +88,7 @@ async function pushOutbox(deviceId: string): Promise<void> {
       .slice(0, PUSH_BATCH);
     if (ops.length === 0) return;
     const { results } = await request<SyncPushResponse>('/sync/push', {
+      quiet: true,
       method: 'POST',
       body: {
         deviceId,
@@ -148,7 +149,7 @@ async function pullAll(deviceId: string): Promise<void> {
   for (;;) {
     const query = new URLSearchParams({ deviceId, limit: String(PULL_PAGE) });
     if (cursor) query.set('cursor', cursor);
-    const page = await request<SyncPullResponse>(`/sync/pull?${query}`);
+    const page = await request<SyncPullResponse>(`/sync/pull?${query}`, { quiet: true });
     await applyPulled(page.changes);
     cursor = page.cursor;
     await writeMeta(CURSOR_KEY, cursor);

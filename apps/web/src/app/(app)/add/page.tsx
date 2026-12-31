@@ -1,18 +1,30 @@
 'use client';
 
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 import { chip, ui } from '@/components/ui';
 import { displayTyped, pressKey, typedToPaise } from '@/lib/amount';
 import { pickableCategories } from '@/lib/categories';
 import { readMeta, writeMeta } from '@/lib/db';
+import { ProjectPicker } from '@/components/project-picker';
 import { messageFor } from '@/lib/errors';
 import { useAccounts, useCategories } from '@/lib/queries';
 import { addTransaction } from '@/lib/repo';
+import { Spinner } from '@/components/loading';
 
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', '⌫'];
 
 /** Quick Add: amount on a keypad, one tap for the category, Save. Works offline. */
+/** What each kind of account is used for, shown beside its name. */
+const ACCOUNT_KIND: Record<string, string> = {
+  CASH: 'Cash',
+  BANK: 'Bank, UPI or debit card',
+  CREDIT_CARD: 'Credit card',
+  WALLET: 'Wallet',
+  LOAN: 'Loan',
+};
+
 export default function QuickAddPage() {
   const router = useRouter();
   const categories = useCategories();
@@ -26,6 +38,10 @@ export default function QuickAddPage() {
   const [note, setNote] = useState('');
   const [when, setWhen] = useState('');
   const [showMore, setShowMore] = useState(false);
+  const [projectId, setProjectId] = useState('');
+  const [projectStage, setProjectStage] = useState('');
+  const [projectTouched, setProjectTouched] = useState(false);
+  const [oneOff, setOneOff] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -52,6 +68,17 @@ export default function QuickAddPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [type, categories !== undefined]);
 
+  // arriving from a project's "Add spending" button: start with that project and stage
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const fromProject = params.get('project');
+    if (!fromProject) return;
+    setProjectId(fromProject);
+    setProjectStage(params.get('stage') ?? '');
+    setProjectTouched(true);
+    setShowMore(true);
+  }, []);
+
   const amountPaise = typedToPaise(typed);
 
   async function save() {
@@ -69,6 +96,10 @@ export default function QuickAddPage() {
         occurredAt: when ? new Date(when).toISOString() : new Date().toISOString(),
         merchant: merchant.trim() || null,
         note: note.trim() || null,
+        // untouched leaves it to the trip dates; a choice (even "none") is kept as chosen
+        projectId: projectTouched ? projectId || null : undefined,
+        projectStage: projectTouched && projectId ? projectStage || null : undefined,
+        oneOff: oneOff || undefined,
       });
       await writeMeta('lastAccount', accountId);
       if (categoryId) await writeMeta(`lastCategory:${type}`, categoryId);
@@ -111,7 +142,7 @@ export default function QuickAddPage() {
       </header>
 
       <p
-        className="text-center text-5xl font-semibold tabular-nums"
+        className="text-center font-serif text-5xl font-semibold tabular-nums"
         aria-live="polite"
         aria-label={`Amount ${displayTyped(typed)} rupees`}
       >
@@ -136,7 +167,7 @@ export default function QuickAddPage() {
       </section>
 
       <label className={ui.label}>
-        Account
+        Paid with
         <select
           className={ui.input}
           value={accountId}
@@ -144,11 +175,20 @@ export default function QuickAddPage() {
         >
           {accounts?.map((a) => (
             <option key={a.id} value={a.id}>
-              {a.name}
+              {a.name} · {ACCOUNT_KIND[a.type]}
             </option>
           ))}
         </select>
       </label>
+      {accounts && !accounts.some((a) => a.type === 'BANK' || a.type === 'CREDIT_CARD') && (
+        <p className={ui.muted}>
+          Only cash so far. Add your bank accounts and cards under{' '}
+          <Link href="/more" className={ui.link}>
+            More
+          </Link>{' '}
+          so UPI and card payments can be recorded against them too.
+        </p>
+      )}
 
       <button
         type="button"
@@ -172,6 +212,33 @@ export default function QuickAddPage() {
             Note
             <input className={ui.input} value={note} onChange={(e) => setNote(e.target.value)} />
           </label>
+          {type === 'EXPENSE' && (
+            <>
+              <ProjectPicker
+                projectId={projectId}
+                stage={projectStage}
+                onChange={(id, stage) => {
+                  setProjectId(id);
+                  setProjectStage(stage);
+                  setProjectTouched(true);
+                }}
+              />
+              <label className="flex min-h-11 items-start gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={oneOff}
+                  onChange={(e) => setOneOff(e.target.checked)}
+                  className="mt-1 h-5 w-5"
+                />
+                <span>
+                  One-off purchase
+                  <span className={ui.muted + ' block'}>
+                    Leave it out of this month&apos;s spending room (a laptop, a gift).
+                  </span>
+                </span>
+              </label>
+            </>
+          )}
           <label className={ui.label}>
             Date and time (default: now)
             <input
@@ -209,7 +276,14 @@ export default function QuickAddPage() {
         disabled={amountPaise < 1 || !accountId || saving}
         onClick={() => void save()}
       >
-        {saving ? 'Saving…' : 'Save'}
+        {saving ? (
+          <>
+            <Spinner />
+            Saving…
+          </>
+        ) : (
+          'Save'
+        )}
       </button>
       {!saving && amountPaise < 1 && <p className={ui.muted}>Enter an amount to save.</p>}
       {!saving && amountPaise >= 1 && !accountId && (

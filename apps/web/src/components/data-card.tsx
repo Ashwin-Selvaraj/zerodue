@@ -41,6 +41,7 @@ const ENTITY_LABELS: Record<SyncEntity, string> = {
   goal: 'Goals',
   goalContribution: 'Goal contributions',
   allocationRule: 'Allocation rules',
+  project: 'Projects',
 };
 
 /** Lets Excel read the rupee and Indian-language text as UTF-8. */

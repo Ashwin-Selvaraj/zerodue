@@ -14,6 +14,7 @@ class NotificationPlan {
     required this.actions,
     required this.payload,
     required this.quiet,
+    this.warning = false,
   });
 
   final int id;
@@ -28,6 +29,35 @@ class NotificationPlan {
 
   /// Informational only: no sound, nothing to do.
   final bool quiet;
+
+  /// A spending warning, shown on its own channel rather than with the payment's category buttons.
+  final bool warning;
+}
+
+/// What a tapped warning notification carries, so the app opens the savings screen.
+const warningPayload = '{"w":1}';
+
+bool isWarningPayload(String? payload) {
+  try {
+    return (jsonDecode(payload ?? '') as Map)['w'] == 1;
+  } on Object {
+    return false;
+  }
+}
+
+/// The separate warning for a payment that used up part of the monthly spending room, or null.
+NotificationPlan? planWarning(IngestResult result) {
+  final warning = result.warning;
+  if (warning == null || result.deduped) return null;
+  return NotificationPlan(
+    id: warning.id.hashCode & 0x7fffffff,
+    title: warning.title,
+    body: warning.body,
+    actions: const {},
+    payload: warningPayload,
+    quiet: false,
+    warning: true,
+  );
 }
 
 /// A positive 31-bit id for a transaction, so showing it twice replaces rather than stacks.
@@ -61,7 +91,9 @@ NotificationPlan? planNotification(IngestResult result) {
     return NotificationPlan(
       id: id,
       title: result.title,
-      body: 'Categorised automatically.',
+      body: result.cashWithdrawal
+          ? 'Moved to your Cash account.'
+          : 'Categorised automatically.',
       actions: const {},
       payload: payload,
       quiet: true,
@@ -71,7 +103,7 @@ NotificationPlan? planNotification(IngestResult result) {
     return NotificationPlan(
       id: id,
       title: result.title,
-      body: 'Open ZeroDue to choose a category.',
+      body: 'Tap here to see it.',
       actions: const {},
       payload: payload,
       quiet: false,
@@ -80,7 +112,7 @@ NotificationPlan? planNotification(IngestResult result) {
   return NotificationPlan(
     id: id,
     title: '${result.title}. What type of payment?',
-    body: 'Tap a category, or tap here for more.',
+    body: 'Tap a category, or tap here to choose from all of them.',
     actions: {
       for (final q in result.quickPicks.take(maxActions))
         actionFor(q.id): q.name

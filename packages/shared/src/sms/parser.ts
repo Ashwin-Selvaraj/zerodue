@@ -19,6 +19,8 @@ export interface ParsedPayment {
   /** When the message says the payment happened (ISO, India time); absent when it gives no date. */
   occurredAt?: string;
   channel: SmsChannel;
+  /** True when the message is about cash taken out at an ATM: money moving to your wallet, not spending. */
+  cashWithdrawal?: boolean;
   /** 0 to 1: how much of a payment's usual detail was found. */
   confidence: number;
 }
@@ -53,6 +55,8 @@ const TAIL =
   /(?:\b(?:acct?|a\/c|account|card)\b\.?\s*(?:no\.?)?\s*[x*]*|\bending\s*(?:in\s*)?)(\d{3,4})\b/i;
 const UPI_REF =
   /(?:\bupi(?:\s*ref(?:erence)?)?(?:\s*(?:no|number|id)\.?)?|\brrn|\bref(?:erence)?\s*(?:no|number)\.?)\s*[:-]?\s*(\d{9,14})\b/i;
+/** Cash taken out at an ATM ("ATM-CASH WDL", "cash withdrawal", "withdrawn at ATM"). */
+const ATM = /\b(?:atm|cash\s+(?:withdrawal|wdl))\b/i;
 const VPA = /\b([a-z0-9._-]{2,}@[a-z][a-z0-9]+)\b/i;
 const MERCHANT_PATTERNS = [
   /[;,]\s+([A-Za-z0-9][A-Za-z0-9 &.'-]{1,38}?)\s+(?:credited|debited)\b/gi,
@@ -145,6 +149,7 @@ export function parseSms(body: string): SmsParseResult {
   const tail = TAIL.exec(text)?.[1];
   if (tail) payment.accountTail = tail;
   if (upiRef) payment.upiRef = upiRef;
+  if (payment.direction === 'DEBIT' && ATM.test(text)) payment.cashWithdrawal = true;
   const occurredAt = findWhen(text);
   if (occurredAt) payment.occurredAt = occurredAt;
   payment.confidence = Math.round(payment.confidence * 100) / 100;

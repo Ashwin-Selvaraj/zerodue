@@ -22,6 +22,7 @@ import {
   rowsBeforeBalanceDate,
 } from '@/lib/statement-import';
 import { messageFor } from '@/lib/errors';
+import { Spinner } from '@/components/loading';
 
 const FIELD_LABELS: Record<(typeof COLUMN_FIELDS)[number], string> = {
   date: 'Date',
@@ -316,9 +317,14 @@ export default function ImportPage() {
               disabled={busy || toImport.length === 0 || !chosenAccount}
               onClick={() => void run()}
             >
-              {busy
-                ? (progress ?? 'Importing…')
-                : `Import ${toImport.length} payment${toImport.length === 1 ? '' : 's'}`}
+              {busy ? (
+                <>
+                  <Spinner />
+                  {progress ?? 'Importing…'}
+                </>
+              ) : (
+                `Import ${toImport.length} payment${toImport.length === 1 ? '' : 's'}`
+              )}
             </button>
           </section>
         </>

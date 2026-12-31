@@ -13,6 +13,13 @@ function toSettingsDto(s: UserSettings): UserSettingsDto {
     dedupeWindowMins: s.dedupeWindowMins,
     cashBufferPaise: s.cashBufferPaise,
     forecastMonths: s.forecastMonths,
+    monthlyIncomePaise: s.monthlyIncomePaise,
+    savingsTargetPaise: s.savingsTargetPaise,
+    savingsSavedPaise: s.savingsSavedPaise,
+    savingsDeadlineMonth: s.savingsDeadlineMonth,
+    cycleStartDay: s.cycleStartDay,
+    alertSensitivity: s.alertSensitivity as UserSettingsDto['alertSensitivity'],
+    alertEveryPayment: s.alertEveryPayment,
   };
 }
 

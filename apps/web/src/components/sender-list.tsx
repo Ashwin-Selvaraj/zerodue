@@ -6,6 +6,7 @@ import { request } from '@/lib/api';
 import { messageFor } from '@/lib/errors';
 import { parseSenderLines } from '@/lib/senders';
 import { ui } from './ui';
+import { Spinner } from './loading';
 
 /** Which senders the phone reads payment messages from, one pattern per line. */
 export function SenderList() {
@@ -61,7 +62,14 @@ export function SenderList() {
           className={ui.input + ' py-3 font-mono'}
         />
         <button type="submit" className={ui.secondary} disabled={busy || text === null}>
-          {busy ? 'Saving…' : 'Save'}
+          {busy ? (
+            <>
+              <Spinner />
+              Saving…
+            </>
+          ) : (
+            'Save'
+          )}
         </button>
         {saved && (
           <p role="status" className={ui.muted}>

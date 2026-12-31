@@ -11,6 +11,7 @@ import { monthLabel } from '@/lib/format';
 import { BUFFER_KEY, SWEEP_LOAN_KEY, useLoans, usePlan } from '@/lib/queries';
 import { addAllocation } from '@/lib/repo-planning';
 import { attempt } from '@/lib/notices';
+import { Loading } from '@/components/loading';
 
 const FLAG_TEXT = {
   SHORTFALL: 'Short this month',
@@ -26,9 +27,7 @@ export default function PlanPage() {
   if (!built) {
     return (
       <main className={ui.page}>
-        <p className={ui.muted} role="status">
-          Loading…
-        </p>
+        <Loading />
       </main>
     );
   }

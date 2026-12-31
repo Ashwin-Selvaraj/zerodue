@@ -5,6 +5,7 @@ export * from './dates';
 export * from './dto/auth';
 export * from './dto/ingest';
 export * from './dto/planning';
+export * from './dto/projects';
 export * from './dto/records';
 export * from './categories';
 export * from './rules';

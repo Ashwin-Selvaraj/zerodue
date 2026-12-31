@@ -32,6 +32,7 @@ import {
 } from '@/lib/repo-planning';
 import { messageFor } from '@/lib/errors';
 import { attempt } from '@/lib/notices';
+import { Loading } from '@/components/loading';
 
 type Tab = 'schedule' | 'projection' | 'whatif';
 type LoanData = NonNullable<ReturnType<typeof useLoan>>;
@@ -55,9 +56,7 @@ export default function LoanDetailPage() {
   if (data === undefined) {
     return (
       <main className={ui.page}>
-        <p className={ui.muted} role="status">
-          Loading…
-        </p>
+        <Loading />
       </main>
     );
   }
@@ -86,7 +85,7 @@ export default function LoanDetailPage() {
           {formatRate(loan.annualRateBps)} a year · {loan.kind === 'EMI' ? 'Fixed EMI' : 'Flexible'}
           {loan.status === 'CLOSED' && ' · Closed'}
         </p>
-        <p className="mt-2 text-3xl font-semibold">
+        <p className="mt-2 font-serif text-3xl font-semibold">
           {state.needsBalance ? 'Balance not entered' : formatINR(state.openingPaise)}
         </p>
         <p className={ui.muted}>

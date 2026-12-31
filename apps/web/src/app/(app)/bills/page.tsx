@@ -7,6 +7,7 @@ import { ui } from '@/components/ui';
 import { useAccounts, useOccurrences, useRecurringItems } from '@/lib/queries';
 import { attempt } from '@/lib/notices';
 import { markOccurrencePaid, skipOccurrence, unmarkOccurrence } from '@/lib/repo';
+import { Loading } from '@/components/loading';
 
 const day = (iso: string) => formatDate(`${iso}T12:00:00+05:30`);
 
@@ -136,9 +137,7 @@ export default function BillsPage() {
       </label>
 
       {occurrences === undefined ? (
-        <p className={ui.muted} role="status">
-          Loading…
-        </p>
+        <Loading />
       ) : nothing ? (
         <div className={ui.card + ' text-center'}>
           <p className={ui.muted}>

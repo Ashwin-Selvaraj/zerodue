@@ -130,6 +130,37 @@ class ApiClient {
         .toList();
   }
 
+  /// Active projects, for choosing which one a payment belongs to.
+  Future<List<PhoneProject>> activeProjects() async {
+    final json = await _send('GET', '/phone/projects');
+    return (json['items']! as List<Object?>)
+        .map((p) => PhoneProject.fromJson((p! as Map).cast<String, Object?>()))
+        .toList();
+  }
+
+  /// Puts a payment in a project (and stage), or takes it out when [projectId] is null.
+  Future<void> setProject(String transactionId, String? projectId,
+      {String? stage}) async {
+    await _send('POST', '/phone/transactions/$transactionId/project',
+        {'projectId': projectId, if (stage != null) 'stage': stage});
+  }
+
+  /// The categories money received can be filed under.
+  Future<List<QuickPick>> incomeCategories() async {
+    final json = await _send('GET', '/categories/for-income');
+    return (json['items']! as List<Object?>)
+        .map((c) => QuickPick.fromJson((c! as Map).cast<String, Object?>()))
+        .toList();
+  }
+
+  /// Adds a category typed on the phone (or returns the one with that name): spending by default,
+  /// or an income category for money received.
+  Future<QuickPick> addCategory(String name, {bool income = false}) async {
+    final json = await _send('POST', '/categories/from-phone',
+        {'name': name, 'kind': income ? 'INCOME' : 'EXPENSE'});
+    return QuickPick.fromJson(json);
+  }
+
   /// Captured payments still waiting for a category.
   Future<List<Map<String, Object?>>> uncategorised() async {
     final json = await _send('GET', '/transactions/uncategorised');

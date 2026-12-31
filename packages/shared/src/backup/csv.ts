@@ -26,6 +26,8 @@ export interface CsvTransaction {
   tags?: string[];
   source: string;
   status: string;
+  projectId?: string | null;
+  projectStage?: string | null;
 }
 
 /** Plain rupees with two decimals (no grouping), which every spreadsheet reads as a number. */
@@ -44,11 +46,18 @@ const TXN_HEADER = [
   'Tags',
   'Source',
   'Status',
+  'Project',
+  'Stage',
 ];
 
 export function transactionsToCsv(
   transactions: CsvTransaction[],
-  names: { accounts: Map<string, string>; categories: Map<string, string> },
+  names: {
+    accounts: Map<string, string>;
+    categories: Map<string, string>;
+    /** Optional: without it the Project column is left blank. */
+    projects?: Map<string, string>;
+  },
 ): string {
   const sorted = [...transactions].sort((a, b) => a.occurredAt.localeCompare(b.occurredAt));
   return toCsv(
@@ -68,6 +77,8 @@ export function transactionsToCsv(
         (t.tags ?? []).join(' '),
         t.source,
         t.status,
+        t.projectId ? (names.projects?.get(t.projectId) ?? '') : '',
+        t.projectStage,
       ];
     }),
   );

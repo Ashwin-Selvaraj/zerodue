@@ -32,6 +32,9 @@ import {
   GoalDto,
   GoalInputDto,
   GoalPatchDto,
+  ProjectDto,
+  ProjectInputDto,
+  ProjectPatchDto,
   LoanDto,
   LoanInputDto,
   LoanLedgerDto,
@@ -182,7 +185,17 @@ export const AllocationRulesController = crudController({
   output: AllocationRuleDto,
 });
 
+export const ProjectsController = crudController({
+  entity: 'project',
+  path: 'projects',
+  tag: 'projects',
+  input: ProjectInputDto,
+  patch: ProjectPatchDto,
+  output: ProjectDto,
+});
+
 export const PLANNING_CONTROLLERS = [
+  ProjectsController,
   LoansController,
   LoanLedgerController,
   PlannedPaymentsController,

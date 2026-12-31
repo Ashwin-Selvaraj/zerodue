@@ -276,6 +276,20 @@ class CaptureService {
   Future<List<QuickPick>> expenseCategories() async =>
       await (await _api())?.expenseCategories() ?? [];
 
+  Future<List<PhoneProject>> activeProjects() async =>
+      await (await _api())?.activeProjects() ?? [];
+
+  Future<void> setProject(String transactionId, String? projectId,
+      {String? stage}) async {
+    await (await _api())?.setProject(transactionId, projectId, stage: stage);
+  }
+
+  Future<List<QuickPick>> incomeCategories() async =>
+      await (await _api())?.incomeCategories() ?? [];
+
+  Future<QuickPick?> addCategory(String name, {bool income = false}) async =>
+      (await _api())?.addCategory(name, income: income);
+
   Future<void> categorise(String transactionId, String categoryId,
       {bool createRule = false}) async {
     await (await _api())

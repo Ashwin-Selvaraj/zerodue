@@ -3,12 +3,14 @@ import { Prisma } from '@prisma/client';
 import {
   formatINR,
   isoDateIST,
+  projectForDate,
   type IngestResult,
   type IngestSmsInput,
   type ParsedPaymentDto,
 } from '@zerodue/shared';
 import { Clock } from '../common/clock';
 import { PrismaService } from '../prisma/prisma.service';
+import { SavingsService, type SpendingWarning } from '../savings/savings.service';
 import { effectiveAllowList } from './allow-list';
 import { RecordsService, type WriteContext } from '../records/records.service';
 
@@ -35,6 +37,7 @@ export class IngestService {
     private readonly prisma: PrismaService,
     private readonly records: RecordsService,
     private readonly clock: Clock,
+    private readonly savings: SavingsService,
   ) {}
 
   // ───────────────────────── settings ─────────────────────────
@@ -137,7 +140,15 @@ export class IngestService {
       }
       throw error;
     }
-    return this.result(userId, transactionId, deduped);
+    // a payment seen for the first time may use up the monthly spending room: warn once per level
+    const warning =
+      !deduped && parsed.direction === 'DEBIT' && !parsed.cashWithdrawal
+        ? await this.savings.warningAfterPayment(userId).catch((error: unknown) => {
+            this.logger.warn(`Could not check the spending room: ${String(error)}`);
+            return null;
+          })
+        : null;
+    return this.result(userId, transactionId, deduped, warning);
   }
 
   /** When it happened: the message's own date if it is a different day from when it arrived, else when it arrived. */
@@ -161,7 +172,11 @@ export class IngestService {
     occurredAt: Date,
     windowMins: number,
   ): Promise<TxnRow | null> {
-    const type = parsed.direction === 'DEBIT' ? 'EXPENSE' : 'INCOME';
+    const type = parsed.cashWithdrawal
+      ? 'TRANSFER'
+      : parsed.direction === 'DEBIT'
+        ? 'EXPENSE'
+        : 'INCOME';
 
     if (parsed.upiRef) {
       const byRef = await this.prisma.transaction.findFirst({
@@ -245,12 +260,45 @@ export class IngestService {
     return (byTail ?? accounts.find((a) => a.type === 'BANK') ?? accounts[0]!).id;
   }
 
+  /** The person's cash account, if they have one. */
+  private async cashAccount(userId: string): Promise<string | null> {
+    const cash = await this.prisma.account.findFirst({
+      where: { userId, deletedAt: null, archived: false, type: 'CASH' },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+    });
+    return cash?.id ?? null;
+  }
+
   private async createTransaction(
     userId: string,
     parsed: ParsedPaymentDto,
     occurredAt: Date,
     ctx: WriteContext,
   ): Promise<string> {
+    const accountId = await this.pickAccount(userId, parsed.accountTail);
+    // cash taken out at an ATM is money moving to your wallet, not spending: record it as a move to
+    // the Cash account so it is not counted again when the cash is spent
+    const cashId = parsed.cashWithdrawal ? await this.cashAccount(userId) : null;
+    if (cashId && cashId !== accountId) {
+      const moved = await this.records.create(
+        userId,
+        'transaction',
+        {
+          type: 'TRANSFER',
+          status: 'POSTED',
+          amountPaise: parsed.amountPaise,
+          accountId,
+          toAccountId: cashId,
+          occurredAt: occurredAt.toISOString(),
+          note: 'ATM withdrawal',
+          last4: parsed.accountTail?.length === 4 ? parsed.accountTail : undefined,
+          source: parsed.channel,
+          tags: [],
+        },
+        ctx,
+      );
+      return moved.id as string;
+    }
     const created = await this.records.create(
       userId,
       'transaction',
@@ -258,7 +306,7 @@ export class IngestService {
         type: parsed.direction === 'DEBIT' ? 'EXPENSE' : 'INCOME',
         status: 'PENDING_CATEGORY', // becomes POSTED at once if a merchant rule picks a category
         amountPaise: parsed.amountPaise,
-        accountId: await this.pickAccount(userId, parsed.accountTail),
+        accountId,
         occurredAt: occurredAt.toISOString(),
         merchant: parsed.merchant,
         vpa: parsed.vpa,
@@ -266,10 +314,20 @@ export class IngestService {
         last4: parsed.accountTail?.length === 4 ? parsed.accountTail : undefined,
         source: parsed.channel,
         tags: [],
+        // inside the dates of the one trip that is tagging automatically, it belongs to that trip
+        projectId: await this.projectOn(userId, occurredAt),
       },
       ctx,
     );
     return created.id as string;
+  }
+
+  /** The project a payment on this day belongs to by its dates, or null. */
+  private async projectOn(userId: string, occurredAt: Date): Promise<string | undefined> {
+    const projects = (await this.records.list(userId, 'project')) as unknown as Parameters<
+      typeof projectForDate
+    >[0];
+    return projectForDate(projects, isoDateIST(occurredAt)) ?? undefined;
   }
 
   // ───────────────────────── answer ─────────────────────────
@@ -278,6 +336,7 @@ export class IngestService {
     userId: string,
     transactionId: string,
     deduped: boolean,
+    warning: SpendingWarning | null = null,
   ): Promise<IngestResult> {
     const txn = await this.prisma.transaction.findFirstOrThrow({
       where: { id: transactionId, userId },
@@ -285,9 +344,11 @@ export class IngestService {
     const who = txn.merchant ?? txn.vpa;
     const amount = formatINR(txn.amountPaise);
     const title =
-      txn.type === 'INCOME'
-        ? `${amount} received${who ? ` from ${who}` : ''}`
-        : `${amount} paid${who ? ` to ${who}` : ''}`;
+      txn.type === 'TRANSFER'
+        ? `${amount} withdrawn and moved to Cash`
+        : txn.type === 'INCOME'
+          ? `${amount} received${who ? ` from ${who}` : ''}`
+          : `${amount} paid${who ? ` to ${who}` : ''}`;
     return {
       transactionId,
       type: txn.type === 'INCOME' ? 'INCOME' : 'EXPENSE',
@@ -296,6 +357,8 @@ export class IngestService {
       categoryId: txn.categoryId,
       quickPicks: await this.quickPicks(userId),
       title,
+      cashWithdrawal: txn.type === 'TRANSFER' ? true : undefined,
+      warning,
     };
   }
 }

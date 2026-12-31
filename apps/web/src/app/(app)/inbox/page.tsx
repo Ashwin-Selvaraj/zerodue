@@ -7,6 +7,7 @@ import { ui, chip } from '@/components/ui';
 import { pickableCategories } from '@/lib/categories';
 import { useCategories, usePendingTransactions } from '@/lib/queries';
 import { categorisePending, ignoreTransaction } from '@/lib/repo';
+import { Loading } from '@/components/loading';
 
 /** Payments captured from your messages that still need a category: tap one and it's done. */
 export default function InboxPage() {
@@ -22,11 +23,7 @@ export default function InboxPage() {
       </Link>
       <h1 className={ui.title}>Inbox{pending ? ` (${pending.length})` : ''}</h1>
 
-      {pending === undefined && (
-        <p className={ui.muted} role="status">
-          Loading…
-        </p>
-      )}
+      {pending === undefined && <Loading />}
       {pending?.length === 0 && (
         <p className={ui.muted}>
           All caught up. Payments read from your messages show up here until you give them a

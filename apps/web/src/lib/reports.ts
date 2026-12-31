@@ -28,16 +28,20 @@ export function monthTotals(transactions: TransactionDto[]): MonthTotals {
   return totals;
 }
 
-/** Spending by category, biggest first: the top `max` as they are and the rest as "Other". */
+/**
+ * Spending (or, with `type` INCOME, income) by category, biggest first: the top `max` as they are
+ * and the rest as "Other".
+ */
 export function categoryBreakdown(
   transactions: TransactionDto[],
   categories: CategoryDto[],
   max = 5,
+  type: 'EXPENSE' | 'INCOME' = 'EXPENSE',
 ): DonutSlice[] {
   const names = new Map(categories.map((c) => [c.id, c.name]));
   const totals = new Map<string, number>();
   for (const t of transactions) {
-    if (t.type !== 'EXPENSE' || t.status === 'IGNORED') continue;
+    if (t.type !== type || t.status === 'IGNORED') continue;
     const label = (t.categoryId && names.get(t.categoryId)) || 'Uncategorised';
     totals.set(label, (totals.get(label) ?? 0) + t.amountPaise);
   }

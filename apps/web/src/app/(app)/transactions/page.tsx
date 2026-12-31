@@ -17,6 +17,7 @@ import { nameMap } from '@/lib/categories';
 import { useAccounts, useCategories, useTransactions } from '@/lib/queries';
 import { bulkCategorise } from '@/lib/repo';
 import { attempt } from '@/lib/notices';
+import { Loading } from '@/components/loading';
 
 const signed = (t: TransactionDto): number =>
   t.type === 'INCOME' ? t.amountPaise : t.type === 'EXPENSE' ? -t.amountPaise : 0;
@@ -141,9 +142,7 @@ export default function TransactionsPage() {
       </div>
 
       {transactions === undefined ? (
-        <p className={ui.muted} role="status">
-          Loading…
-        </p>
+        <Loading />
       ) : groups.length === 0 ? (
         <div className={ui.card + ' text-center'}>
           <p className={ui.muted}>
@@ -215,7 +214,7 @@ export default function TransactionsPage() {
       )}
 
       {selecting && (
-        <div className="fixed inset-x-0 bottom-14 border-t border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-950">
+        <div className="fixed inset-x-0 bottom-14 border-t border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-950">
           <div className="mx-auto flex max-w-md gap-2 md:max-w-2xl">
             <select
               className={ui.input}

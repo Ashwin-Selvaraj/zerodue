@@ -10,6 +10,7 @@ import type {
   LoanLedgerDto,
   OccurrenceDto,
   PlannedPaymentDto,
+  ProjectDto,
   ReceivableDto,
   RecurringItemDto,
   ScenarioDto,
@@ -65,6 +66,7 @@ export const TABLE_NAMES: Record<SyncEntity, string> = {
   goal: 'goals',
   goalContribution: 'goalContributions',
   allocationRule: 'allocationRules',
+  project: 'projects',
 };
 
 export class ZeroDueDB extends Dexie {
@@ -85,6 +87,7 @@ export class ZeroDueDB extends Dexie {
   goals!: Table<GoalDto, string>;
   goalContributions!: Table<GoalContributionDto, string>;
   allocationRules!: Table<AllocationRuleDto, string>;
+  projects!: Table<ProjectDto, string>;
 
   constructor(name = 'zerodue') {
     super(name);
@@ -112,6 +115,10 @@ export class ZeroDueDB extends Dexie {
       goals: 'id',
       goalContributions: 'id, goalId',
       allocationRules: 'id, recurringItemId',
+    });
+    this.version(4).stores({
+      projects: 'id, status',
+      transactions: 'id, occurredAt, accountId, categoryId, projectId',
     });
   }
 

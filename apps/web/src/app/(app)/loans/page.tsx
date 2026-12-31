@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { ui } from '@/components/ui';
 import { formatRate, monthLabel } from '@/lib/format';
 import { useLoans } from '@/lib/queries';
+import { Loading } from '@/components/loading';
 
 export default function LoansPage() {
   const loans = useLoans();
@@ -18,11 +19,7 @@ export default function LoansPage() {
         </Link>
       </header>
 
-      {loans === undefined && (
-        <p className={ui.muted} role="status">
-          Loading…
-        </p>
-      )}
+      {loans === undefined && <Loading />}
       {loans?.length === 0 && (
         <p className={ui.muted}>No loans yet. Add one to see its schedule and plan its payoff.</p>
       )}

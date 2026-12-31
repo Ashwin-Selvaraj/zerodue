@@ -1,5 +1,7 @@
 import {
+  isoDateIST,
   matchCategoryRule,
+  projectForDate,
   type CategoryDto,
   type OccurrenceDto,
   type RecurringItemDto,
@@ -130,6 +132,9 @@ export interface NewTransaction {
   loanId?: string | null;
   receivableId?: string | null;
   goalContributionId?: string | null;
+  projectId?: string | null;
+  projectStage?: string | null;
+  oneOff?: boolean;
 }
 
 /** Mirrors the server's rules so a transaction is categorised the same way offline as online. */
@@ -169,6 +174,16 @@ export async function addTransaction(input: NewTransaction): Promise<Row> {
     { status: 'POSTED', source: 'MANUAL', tags: [], ...input },
     undefined,
   );
+  // inside the dates of the one trip that tags automatically, spending belongs to that trip,
+  // unless the person chose a project (or chose none)
+  if (input.type === 'EXPENSE' && input.projectId === undefined) {
+    const projects = await getDb().projects.toArray();
+    const trip = projectForDate(
+      projects.filter((p) => !p.deletedAt),
+      isoDateIST(input.occurredAt),
+    );
+    if (trip) prepared.projectId = trip;
+  }
   return saveRecord('transaction', prepared);
 }
 

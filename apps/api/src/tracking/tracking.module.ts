@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { PhoneController } from './phone.controller';
 import { PLANNING_CONTROLLERS } from './planning.controllers';
 import { RecurringController } from './recurring.controller';
 import { RecurringService } from './recurring.service';
@@ -23,6 +24,7 @@ import { TransactionsService } from './transactions.service';
     RecurringController,
     SyncController,
     AuditController,
+    PhoneController,
     ...PLANNING_CONTROLLERS,
   ],
   providers: [TransactionsService, RecurringService, SyncService],

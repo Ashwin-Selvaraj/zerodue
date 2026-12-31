@@ -12,6 +12,7 @@ import {
 } from '@zerodue/shared';
 import Link from 'next/link';
 import { RemindersCard } from '@/components/reminders-card';
+import { SpendingRoomCard } from '@/components/spending-room';
 import { ui } from '@/components/ui';
 import { useAuth } from '@/lib/auth-context';
 import { monthLabel } from '@/lib/format';
@@ -60,6 +61,8 @@ export default function HomePage() {
 
       <RemindersCard />
 
+      <SpendingRoomCard />
+
       <section aria-label="This month" className="grid grid-cols-2 gap-3">
         <div className={ui.card}>
           <p className={ui.muted}>Income</p>
@@ -80,7 +83,7 @@ export default function HomePage() {
           <p className={ui.muted}>
             {monthLabel(month)}: free after bills{loan && thisMonth.loan ? ` → ${loan.name}` : ''}
           </p>
-          <p className="text-3xl font-semibold">{formatINR(thisMonth.availablePaise)}</p>
+          <p className="font-serif text-3xl font-semibold">{formatINR(thisMonth.availablePaise)}</p>
           {thisMonth.loan && (
             <p className={ui.muted}>
               {formatINR(thisMonth.loanPaymentPaise)} goes to the loan ·{' '}

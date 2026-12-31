@@ -28,6 +28,8 @@ Future<void> runIngestBackground() async {
       for (final result in results) {
         final plan = planNotification(result);
         if (plan != null) await NotificationService.show(plan);
+        final warning = planWarning(result);
+        if (warning != null) await NotificationService.show(warning);
       }
     }
   } finally {

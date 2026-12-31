@@ -46,6 +46,7 @@ describe('accounts, categories, transactions (e2e)', () => {
         expect.arrayContaining([
           'Fuel',
           'Food & going out',
+          'Groceries',
           'Card',
           'EMI',
           'Gold',
@@ -64,7 +65,12 @@ describe('accounts, categories, transactions (e2e)', () => {
 
       const picks = (await http().get('/categories/quick-picks').set(user.auth).expect(200))
         .body as { name: string }[];
-      expect(picks.map((c) => c.name).sort()).toEqual(['Card', 'Food & going out', 'Fuel', 'Misc']);
+      expect(picks.map((c) => c.name).sort()).toEqual([
+        'Food & going out',
+        'Fuel',
+        'Groceries',
+        'Misc',
+      ]);
 
       const accounts = (await http().get('/accounts').set(user.auth).expect(200)).body as {
         name: string;
@@ -126,6 +132,44 @@ describe('accounts, categories, transactions (e2e)', () => {
       await http().get(`/accounts/${created.body.id}`).set(user.auth).expect(404);
       const list = (await http().get('/accounts').set(user.auth)).body as { id: string }[];
       expect(list.map((a) => a.id)).not.toContain(created.body.id);
+    });
+
+    it('keeps the billing cycle settings of a credit card', async () => {
+      const card = await http()
+        .post('/accounts')
+        .set(user.auth)
+        .send({
+          name: 'Visa',
+          type: 'CREDIT_CARD',
+          statementWindowStartDay: 20,
+          statementWindowEndDay: 24,
+          paymentDueDay: 5,
+        })
+        .expect(201);
+      expect(card.body).toMatchObject({
+        statementWindowStartDay: 20,
+        statementWindowEndDay: 24,
+        paymentDueDay: 5,
+        statementDates: [],
+      });
+
+      const updated = await http()
+        .patch(`/accounts/${card.body.id}`)
+        .set(user.auth)
+        .send({ statementDates: ['2027-01-21', '2027-02-23'] })
+        .expect(200);
+      expect(updated.body.statementDates).toEqual(['2027-01-21', '2027-02-23']);
+
+      await http()
+        .patch(`/accounts/${card.body.id}`)
+        .set(user.auth)
+        .send({ statementWindowStartDay: 40 })
+        .expect(400);
+      await http()
+        .patch(`/accounts/${card.body.id}`)
+        .set(user.auth)
+        .send({ statementDates: ['soon'] })
+        .expect(400);
     });
 
     it('validates input', async () => {

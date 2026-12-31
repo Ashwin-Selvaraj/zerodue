@@ -1,6 +1,6 @@
 import { expect, type APIRequestContext, type Page } from '@playwright/test';
 
-export const API = 'http://localhost:4000';
+export const API = process.env.E2E_API ?? 'http://localhost:4000';
 export const PASSWORD = 'e2e-password-1234';
 
 /** Creates a brand-new account through the sign-up screen and waits for the app to open. */

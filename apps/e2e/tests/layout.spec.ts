@@ -12,6 +12,9 @@ const PAGES = [
   '/inbox',
   '/import',
   '/more',
+  '/savings',
+  '/projects',
+  '/cards',
 ];
 
 for (const width of [360, 1280]) {

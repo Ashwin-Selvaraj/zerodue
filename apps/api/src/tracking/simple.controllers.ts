@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Delete,
@@ -119,6 +120,74 @@ export class CategoriesController {
     return { items };
   }
 
+  /** The categories money received can be filed under (salary, freelance, from a family member...). */
+  @DeviceAccess()
+  @Get('for-income')
+  async forIncome(@CurrentUser() user: AuthUser) {
+    const all = (await this.records.list(user.id, 'category')) as {
+      id: string;
+      name: string;
+      kind: string;
+      parentId: string | null;
+      sortOrder: number;
+    }[];
+    const parents = new Set(all.map((c) => c.parentId).filter(Boolean));
+    const items = all
+      .filter((c) => (c.kind === 'INCOME' || c.kind === 'BOTH') && !parents.has(c.id))
+      .sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name))
+      .map(({ id, name, parentId }) => ({ id, name, parentId }));
+    return { items };
+  }
+
+  /**
+   * A category the person types on the phone while filing a payment. It is an expense category (or an
+   * income one, for money received) with no notification button; adding a name that already exists
+   * returns the existing one.
+   */
+  @DeviceAccess()
+  @Post('from-phone')
+  async fromPhone(
+    @CurrentUser() user: AuthUser,
+    @Body() body: unknown,
+    @Headers(DEVICE_HEADER) device?: string,
+  ) {
+    const parsed = phoneCategory.safeParse(body);
+    if (!parsed.success) throw new BadRequestException('Give the category a name.');
+    const { name, kind } = parsed.data;
+    const all = (await this.records.list(user.id, 'category')) as {
+      id: string;
+      name: string;
+      kind: string;
+      parentId: string | null;
+      sortOrder: number;
+    }[];
+    const isIncome = kind === 'INCOME';
+    // a name is the same category only among its own kind: "Gift" can be both spending and income
+    const same = all.find(
+      (c) =>
+        (isIncome ? c.kind !== 'EXPENSE' : c.kind !== 'INCOME') &&
+        c.name.trim().toLowerCase() === name.toLowerCase(),
+    );
+    if (same) return { id: same.id, name: same.name };
+    // new income categories sit under the "Income" group, like the ones that come with the app
+    const group = isIncome
+      ? all.find((c) => c.kind === 'INCOME' && c.parentId === null && c.name === 'Income')
+      : undefined;
+    const created = (await this.records.create(
+      user.id,
+      'category',
+      {
+        name,
+        kind,
+        parentId: group?.id,
+        sortOrder: all.reduce((max, c) => Math.max(max, c.sortOrder), 0) + 1,
+        quickPick: false,
+      },
+      writeContext(device),
+    )) as { id: string; name: string };
+    return { id: created.id, name: created.name };
+  }
+
   @Post()
   @ApiCreatedResponse({ type: CategoryDto })
   create(
@@ -200,6 +269,11 @@ export class RulesController {
     return this.records.remove(user.id, 'categoryRule', id, writeContext(device));
   }
 }
+
+const phoneCategory = z.object({
+  name: z.string().trim().min(1).max(60),
+  kind: z.enum(['EXPENSE', 'INCOME']).default('EXPENSE'),
+});
 
 const auditQuery = z.object({
   entity: z.string().max(40).optional(),

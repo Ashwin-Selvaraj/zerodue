@@ -12,6 +12,18 @@ datasource db {
 
 // ───────────────────────────── Enums ─────────────────────────────
 
+enum ProjectKind {
+  TRIP
+  PURCHASE
+  BUILD
+  OTHER
+}
+
+enum ProjectStatus {
+  ACTIVE
+  CLOSED
+}
+
 enum AccountType {
   BANK
   CREDIT_CARD
@@ -185,6 +197,7 @@ model User {
   occurrences       RecurringOccurrence[]
   amountPeriods     RecurringAmountPeriod[]
   loans             Loan[]
+  projects          Project[]
   loanLedger        LoanLedgerEntry[]
   loanPlanned       LoanPlannedPayment[]
   goalContributions GoalContribution[]
@@ -208,6 +221,22 @@ model UserSettings {
   forecastMonths     Int              @default(12)
   signupOpen         Boolean          @default(true)
   updatedAt          DateTime         @updatedAt @db.Timestamptz(6)
+
+  // savings plan: the money set aside first, and what is left to spend after bills
+  monthlyIncomePaise   Int? // what is expected each cycle
+  savingsTargetPaise   Int?
+  savingsSavedPaise    Int     @default(0) // already set aside towards the target
+  savingsDeadlineMonth String? // YYYY-MM
+  cycleStartDay        Int     @default(1) // 1 = calendar month; or the salary day
+  alertSensitivity     String  @default("BALANCED") // OFF | RELAXED | BALANCED | EARLY
+  alertEveryPayment    Boolean @default(false) // warn on every payment once the room is nearly used
+
+  // what was last warned about, so each level is sent once per cycle
+  alertCycleKey   String?
+  alertLevel      String    @default("ok")
+  alertOn         DateTime? @db.Date
+  alertSpentPaise Int       @default(0)
+  alertReminders  Int       @default(0)
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
@@ -283,6 +312,13 @@ model Account {
   balanceAsOf      DateTime?   @db.Date
   creditLimitPaise Int?
   archived         Boolean     @default(false)
+
+  // credit card billing cycle: the statement is generated on a day within this window (it varies
+  // month to month), and the person confirms each real statement date as it happens
+  statementWindowStartDay Int?
+  statementWindowEndDay   Int?
+  paymentDueDay           Int?
+  statementDates          String[] @default([]) // confirmed statement dates, YYYY-MM-DD
 
   // sync fields
   createdAt    DateTime  @default(now()) @db.Timestamptz(6)
@@ -381,6 +417,9 @@ model Transaction {
   occurrenceId       String?               @db.Uuid
   receivableId       String?               @db.Uuid
   goalContributionId String?               @db.Uuid
+  projectId          String?               @db.Uuid
+  projectStage       String?
+  oneOff             Boolean               @default(false) // left out of the monthly spending room
 
   // sync fields
   createdAt    DateTime  @default(now()) @db.Timestamptz(6)
@@ -398,6 +437,7 @@ model Transaction {
   occurrence    RecurringOccurrence? @relation("OccurrenceTxn", fields: [occurrenceId], references: [id], onDelete: SetNull)
   receivable    Receivable?          @relation("ReceivableTxn", fields: [receivableId], references: [id], onDelete: SetNull)
   contribution  GoalContribution?    @relation("ContributionTxn", fields: [goalContributionId], references: [id], onDelete: SetNull)
+  project       Project?             @relation(fields: [projectId], references: [id], onDelete: SetNull)
   sources       TransactionSource[]
   ledgerEntries LoanLedgerEntry[]
 
@@ -820,4 +860,33 @@ model AuditLog {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, entity, entityId, at])
+}
+
+model Project {
+  id                 String        @id @default(uuid()) @db.Uuid
+  userId             String        @db.Uuid
+  name               String
+  kind               ProjectKind   @default(PURCHASE)
+  status             ProjectStatus @default(ACTIVE)
+  budgetPaise        Int?
+  startDate          DateTime?     @db.Date
+  endDate            DateTime?     @db.Date
+  autoTagByDate      Boolean       @default(false)
+  countsTowardBudget Boolean       @default(false)
+  stages             Json          @default("[]") // [{ name, budgetPaise?, committedPaise? }]
+  note               String?
+  group              Json? // costs shared with other people: participants, expenses, settlements
+
+  // sync fields
+  createdAt    DateTime  @default(now()) @db.Timestamptz(6)
+  updatedAt    DateTime  @updatedAt @db.Timestamptz(6)
+  deletedAt    DateTime? @db.Timestamptz(6)
+  version      Int       @default(1)
+  editedAt     DateTime  @default(now()) @db.Timestamptz(6) // when the user made the edit (client clock); drives sync conflict resolution
+  lastDeviceId String?   @db.Uuid
+
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transactions Transaction[]
+
+  @@index([userId, updatedAt, id])
 }

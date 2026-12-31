@@ -26,6 +26,10 @@ export default function ReportsPage() {
     [transactions, month],
   );
   const slices = useMemo(() => categoryBreakdown(inMonth, categories ?? []), [inMonth, categories]);
+  const incomeSlices = useMemo(
+    () => categoryBreakdown(inMonth, categories ?? [], 5, 'INCOME'),
+    [inMonth, categories],
+  );
   const trend = useMemo(
     () => monthlyTrend(transactions ?? [], thisMonth, 6),
     [transactions, thisMonth],
@@ -85,6 +89,7 @@ export default function ReportsPage() {
             </button>
           </div>
           <Donut title={`Spending in ${monthLabel(month)}`} slices={slices} />
+          <Donut title={`Income in ${monthLabel(month)}`} slices={incomeSlices} />
         </section>
       )}
 

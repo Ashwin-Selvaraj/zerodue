@@ -53,6 +53,8 @@ Map<String, Object?> ingestJson({
   String status = 'PENDING_CATEGORY',
   String? categoryId,
   String title = '₹450 paid to SHELL',
+  Map<String, Object?>? warning,
+  bool cashWithdrawal = false,
 }) =>
     {
       'transactionId': transactionId,
@@ -61,6 +63,8 @@ Map<String, Object?> ingestJson({
       'status': status,
       'categoryId': categoryId,
       'title': title,
+      if (warning != null) 'warning': warning,
+      if (cashWithdrawal) 'cashWithdrawal': true,
       'quickPicks': [
         {'id': 'fuel-id', 'name': 'Fuel'},
         {'id': 'food-id', 'name': 'Food & going out'},
@@ -73,6 +77,12 @@ IngestResult ingestResult({
   String type = 'EXPENSE',
   bool deduped = false,
   String status = 'PENDING_CATEGORY',
+  Map<String, Object?>? warning,
+  bool cashWithdrawal = false,
 }) =>
-    IngestResult.fromJson(
-        ingestJson(type: type, deduped: deduped, status: status));
+    IngestResult.fromJson(ingestJson(
+        type: type,
+        deduped: deduped,
+        status: status,
+        warning: warning,
+        cashWithdrawal: cashWithdrawal));

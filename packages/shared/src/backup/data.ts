@@ -19,6 +19,7 @@ import {
   receivableInputSchema,
   scenarioInputSchema,
 } from '../dto/planning';
+import { projectInputSchema } from '../dto/projects';
 
 /** The readable form of an export: every synced record, grouped by type. */
 export const DATA_FORMAT = 'zerodue-data';
@@ -38,6 +39,7 @@ export const RESTORE_ORDER: readonly SyncEntity[] = [
   'goal',
   'goalContribution',
   'allocationRule',
+  'project',
   'transaction',
   'recurringOccurrence',
 ];
@@ -64,6 +66,7 @@ const INPUT_SCHEMAS: Record<SyncEntity, z.ZodTypeAny> = {
   goal: goalInputSchema,
   goalContribution: goalContributionInputSchema,
   allocationRule: allocationRuleInputSchema,
+  project: projectInputSchema,
 };
 
 export type DataTables = Record<SyncEntity, Record<string, unknown>[]>;

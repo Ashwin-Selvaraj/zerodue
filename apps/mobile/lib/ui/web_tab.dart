@@ -3,6 +3,7 @@ import 'package:webview_flutter/webview_flutter.dart';
 import 'package:webview_flutter_android/webview_flutter_android.dart';
 
 import '../core/web_address.dart';
+import 'zerodue_mark.dart';
 
 /// Builds the screen that shows the web app. Replaced in tests, which cannot run a real web view.
 typedef WebAppBuilder = Widget Function(
@@ -10,12 +11,23 @@ typedef WebAppBuilder = Widget Function(
   String address,
   bool active,
   VoidCallback onChangeAddress,
+  VoidCallback onPairAgain,
+  ValueNotifier<String?> navigation,
 );
 
-Widget defaultWebApp(BuildContext context, String address, bool active,
-        VoidCallback onChangeAddress) =>
+Widget defaultWebApp(
+        BuildContext context,
+        String address,
+        bool active,
+        VoidCallback onChangeAddress,
+        VoidCallback onPairAgain,
+        ValueNotifier<String?> navigation) =>
     WebAppTab(
-        address: address, active: active, onChangeAddress: onChangeAddress);
+        address: address,
+        active: active,
+        onChangeAddress: onChangeAddress,
+        onPairAgain: onPairAgain,
+        navigation: navigation);
 
 /// The ZeroDue web app, shown inside this app. It stays loaded when you switch tabs, keeps you
 /// signed in between visits, and the phone's Back button goes back a page before leaving.
@@ -25,6 +37,8 @@ class WebAppTab extends StatefulWidget {
     required this.address,
     required this.active,
     required this.onChangeAddress,
+    required this.onPairAgain,
+    required this.navigation,
   });
 
   final String address;
@@ -32,6 +46,12 @@ class WebAppTab extends StatefulWidget {
   /// Whether this tab is the one on screen (it stays alive underneath the others).
   final bool active;
   final VoidCallback onChangeAddress;
+
+  /// Forget this pairing and go back to the screen that scans the QR code.
+  final VoidCallback onPairAgain;
+
+  /// A page to open inside the web app, such as `/savings` when a warning is tapped.
+  final ValueNotifier<String?> navigation;
 
   @override
   State<WebAppTab> createState() => _WebAppTabState();
@@ -41,6 +61,7 @@ class _WebAppTabState extends State<WebAppTab> {
   late final WebViewController _web;
   int _progress = 0;
   bool _canGoBack = false;
+  bool _firstPageShown = false;
   String? _problem;
 
   @override
@@ -62,7 +83,12 @@ class _WebAppTabState extends State<WebAppTab> {
           onProgress: (value) => setState(() => _progress = value),
           onPageFinished: (_) async {
             final back = await _web.canGoBack();
-            if (mounted) setState(() => _canGoBack = back);
+            if (mounted) {
+              setState(() {
+                _canGoBack = back;
+                _firstPageShown = true;
+              });
+            }
           },
           onWebResourceError: (error) {
             if (error.isForMainFrame ?? true) {
@@ -78,7 +104,14 @@ class _WebAppTabState extends State<WebAppTab> {
               const PlatformWebViewCookieManagerCreationParams())
           .setAcceptThirdPartyCookies(platform, true);
     }
+    widget.navigation.addListener(_navigate);
     _open();
+  }
+
+  @override
+  void dispose() {
+    widget.navigation.removeListener(_navigate);
+    super.dispose();
   }
 
   Future<void> _open() async {
@@ -87,14 +120,28 @@ class _WebAppTabState extends State<WebAppTab> {
     if (agent != null && !agent.contains('ZeroDueApp')) {
       await _web.setUserAgent('$agent ZeroDueApp/1');
     }
-    await _web.loadRequest(Uri.parse(widget.address));
+    await _web.loadRequest(_target());
+  }
+
+  /// The address to show: the page a tapped notification asked for, or the front page.
+  Uri _target() {
+    final path = widget.navigation.value;
+    widget.navigation.value = null;
+    return Uri.parse('${widget.address}${path ?? ''}');
+  }
+
+  void _navigate() {
+    if (widget.navigation.value != null) _web.loadRequest(_target());
   }
 
   @override
   void didUpdateWidget(WebAppTab old) {
     super.didUpdateWidget(old);
     if (old.address != widget.address) {
-      setState(() => _problem = null);
+      setState(() {
+        _problem = null;
+        _firstPageShown = false;
+      });
       _open();
     }
   }
@@ -124,7 +171,15 @@ class _WebAppTabState extends State<WebAppTab> {
         child: Stack(
           children: [
             Positioned.fill(child: WebViewWidget(controller: _web)),
-            if (loading) const LinearProgressIndicator(),
+            if (loading && _firstPageShown) const LinearProgressIndicator(),
+            // the first screen of the app: show the mark instead of a blank white page
+            if (!_firstPageShown && _problem == null)
+              const Positioned.fill(
+                child: ColoredBox(
+                  color: Colors.transparent,
+                  child: _FirstLoad(),
+                ),
+              ),
             if (_problem != null)
               Positioned.fill(
                 child: _WebProblem(
@@ -135,6 +190,7 @@ class _WebAppTabState extends State<WebAppTab> {
                     _web.reload();
                   },
                   onChangeAddress: widget.onChangeAddress,
+                  onPairAgain: widget.onPairAgain,
                 ),
               ),
           ],
@@ -144,17 +200,29 @@ class _WebAppTabState extends State<WebAppTab> {
   }
 }
 
+class _FirstLoad extends StatelessWidget {
+  const _FirstLoad();
+
+  @override
+  Widget build(BuildContext context) => ColoredBox(
+        color: Theme.of(context).colorScheme.surface,
+        child: const ZeroDueLoading(label: 'Opening ZeroDue…', size: 88),
+      );
+}
+
 class _WebProblem extends StatelessWidget {
   const _WebProblem({
     required this.address,
     required this.detail,
     required this.onRetry,
     required this.onChangeAddress,
+    required this.onPairAgain,
   });
   final String address;
   final String detail;
   final VoidCallback onRetry;
   final VoidCallback onChangeAddress;
+  final VoidCallback onPairAgain;
 
   @override
   Widget build(BuildContext context) {
@@ -171,7 +239,9 @@ class _WebProblem extends StatelessWidget {
           const SizedBox(height: 8),
           Text('The app could not reach $address.\n\n'
               'Check that you are online, that the server is running, and that the address is right. '
-              'On a home network, the phone and the computer must be on the same Wi-Fi.'),
+              'On a home network, the phone and the computer must be on the same Wi-Fi, and the '
+              "computer's address can change from one day to the next. If it did, pair again to "
+              'scan a fresh QR code.'),
           const SizedBox(height: 8),
           Text(detail, style: Theme.of(context).textTheme.bodySmall),
           const SizedBox(height: 24),
@@ -180,6 +250,12 @@ class _WebProblem extends StatelessWidget {
           OutlinedButton(
               onPressed: onChangeAddress,
               child: const Text('Change the address')),
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            onPressed: onPairAgain,
+            icon: const Icon(Icons.qr_code_scanner),
+            label: const Text('Pair again with a QR code'),
+          ),
         ],
       ),
     );

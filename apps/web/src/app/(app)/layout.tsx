@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useEffect, type ReactNode } from 'react';
 import { AppShell } from '@/components/app-shell';
+import { Loading } from '@/components/loading';
 import { LockGate } from '@/components/lock-gate';
 import { useAuth } from '@/lib/auth-context';
 import { startSyncing } from '@/lib/sync';
@@ -20,13 +21,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
   useEffect(() => (signedIn ? startSyncing() : undefined), [signedIn]);
 
   if (!signedIn) {
-    return (
-      <main className="flex min-h-screen items-center justify-center">
-        <p className="text-slate-500" role="status">
-          Loading…
-        </p>
-      </main>
-    );
+    return <Loading fullScreen />;
   }
   return (
     <LockGate>

@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 
 import '../app_controller.dart';
 import '../core/format.dart';
-import '../core/models.dart';
+import 'category_chooser.dart';
+import 'payment_sheet.dart';
+import 'zerodue_mark.dart';
 
 /// Payments waiting for a category, with the same one-tap buttons as the notification.
 class InboxTab extends StatefulWidget {
@@ -32,32 +34,21 @@ class _InboxTabState extends State<InboxTab> {
     _reload();
   }
 
-  /// Offers every category, for payments the quick-pick buttons do not fit.
-  Future<void> _more(String transactionId) async {
-    final List<QuickPick> all;
-    try {
-      all = await widget.controller.expenseCategories();
-    } on InboxUnavailable catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(e.message)));
-      return;
-    }
+  /// The full "what was this?" sheet: category (or income source) and project.
+  Future<void> _details(String transactionId) async {
+    final result =
+        await showPaymentSheet(context, widget.controller, transactionId);
     if (!mounted) return;
-    final chosen = await showModalBottomSheet<QuickPick>(
-      context: context,
-      isScrollControlled: true,
-      builder: (context) => SafeArea(
-        child: ListView(
-          shrinkWrap: true,
-          children: [
-            for (final c in all)
-              ListTile(
-                  title: Text(c.name), onTap: () => Navigator.pop(context, c)),
-          ],
-        ),
-      ),
-    );
+    if (result != null) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(result.message)));
+    }
+    _reload();
+  }
+
+  /// Offers every category, and a box to add a new one, for payments the buttons do not fit.
+  Future<void> _more(String transactionId) async {
+    final chosen = await chooseCategory(context, widget.controller);
     if (chosen == null || !mounted) return;
     await _run(widget.controller.categorise(transactionId, chosen.id));
   }
@@ -71,7 +62,7 @@ class _InboxTabState extends State<InboxTab> {
         future: _items,
         builder: (context, snapshot) {
           if (snapshot.connectionState != ConnectionState.done) {
-            return const Center(child: CircularProgressIndicator());
+            return const ZeroDueLoading(label: 'Loading your inbox…');
           }
           if (snapshot.hasError) {
             final problem = snapshot.error is InboxUnavailable
@@ -105,8 +96,10 @@ class _InboxTabState extends State<InboxTab> {
                         ),
                         const SizedBox(height: 8),
                         if (t['type'] == 'INCOME')
-                          const Text(
-                              'Money received: choose its category in the web app.')
+                          FilledButton.tonal(
+                            onPressed: () => _details(t['id']! as String),
+                            child: const Text('Choose a category'),
+                          )
                         else
                           Wrap(
                             spacing: 8,
@@ -120,6 +113,10 @@ class _InboxTabState extends State<InboxTab> {
                               ActionChip(
                                 label: const Text('More…'),
                                 onPressed: () => _more(t['id']! as String),
+                              ),
+                              ActionChip(
+                                label: const Text('Project…'),
+                                onPressed: () => _details(t['id']! as String),
                               ),
                             ],
                           ),

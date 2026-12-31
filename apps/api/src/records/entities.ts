@@ -1,4 +1,7 @@
 import {
+  projectInputSchema,
+  projectPatchSchema,
+  projectSchema,
   accountInputSchema,
   allocationRuleInputSchema,
   allocationRulePatchSchema,
@@ -115,6 +118,7 @@ export const ENTITIES: Record<SyncEntity, EntityDef> = {
       loanId: 'loan',
       receivableId: 'receivable',
       goalContributionId: 'goalContribution',
+      projectId: 'project',
     },
   },
   recurringItem: {
@@ -226,5 +230,15 @@ export const ENTITIES: Record<SyncEntity, EntityDef> = {
     dateOnly: ['startMonth', 'endMonth'],
     instants: META_INSTANTS,
     refs: { recurringItemId: 'recurringItem', loanId: 'loan', goalId: 'goal' },
+  },
+  project: {
+    name: 'project',
+    delegate: 'project',
+    input: projectInputSchema,
+    patch: projectPatchSchema,
+    output: projectSchema,
+    dateOnly: ['startDate', 'endDate'],
+    instants: META_INSTANTS,
+    refs: {},
   },
 };

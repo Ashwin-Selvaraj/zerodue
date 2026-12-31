@@ -87,6 +87,7 @@ export class RecordsService {
     }
     if (def.name === 'recurringAmountPeriod' && out.breakdown === null)
       out.breakdown = Prisma.DbNull;
+    if (def.name === 'project' && out.group === null) out.group = Prisma.DbNull;
     return out;
   }
 

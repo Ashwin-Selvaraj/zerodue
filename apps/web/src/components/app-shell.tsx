@@ -26,7 +26,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       {!hideNav && (
         <nav
           aria-label="Main"
-          className="fixed inset-x-0 bottom-0 border-t border-slate-200 bg-white/95 backdrop-blur dark:border-slate-800 dark:bg-slate-950/95"
+          className="fixed inset-x-0 bottom-0 border-t border-slate-200 bg-slate-50/95 backdrop-blur dark:border-slate-800 dark:bg-slate-950/95"
         >
           <ul className="mx-auto grid max-w-md grid-cols-5 md:max-w-2xl">
             {TABS.map((tab) => {
@@ -47,7 +47,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                       aria-hidden="true"
                       className={
                         isAdd
-                          ? 'flex h-9 w-9 items-center justify-center rounded-full bg-teal-700 text-xl text-white'
+                          ? 'flex h-9 w-9 items-center justify-center rounded-full bg-teal-700 text-xl text-white dark:bg-teal-400 dark:text-slate-950'
                           : 'text-lg leading-none'
                       }
                     >

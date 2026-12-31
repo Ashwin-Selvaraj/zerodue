@@ -128,6 +128,13 @@ describe('ZeroDue auth + users (e2e)', () => {
         dedupeWindowMins: 10,
         cashBufferPaise: 0,
         forecastMonths: 12,
+        monthlyIncomePaise: null,
+        savingsTargetPaise: null,
+        savingsSavedPaise: 0,
+        savingsDeadlineMonth: null,
+        cycleStartDay: 1,
+        alertSensitivity: 'BALANCED',
+        alertEveryPayment: false,
       });
     });
 

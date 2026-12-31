@@ -2,26 +2,137 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Chart colours: the validated categorical order (blue, orange, aqua), stepped for each surface. */
+/*
+ * Headings and big amounts use the serif; everything else the grotesque. Figures are lining and, in
+ * tables and amounts, tabular, so columns of rupees line up.
+ */
+@layer base {
+  html {
+    font-variant-numeric: lining-nums;
+  }
+  h1,
+  h2 {
+    font-family: var(--font-display), Georgia, serif;
+    letter-spacing: -0.01em;
+  }
+}
+
+/*
+ * Chart colours: green, marigold, blue and ink (or cream in the dark), then vermilion and a grey. The
+ * first four stay apart for colour-blind readers (measured in OKLab after simulating protanopia and
+ * deuteranopia: at least 11 between neighbours, apart from green and blue in the rare tritan case),
+ * and slices and series are always labelled, so colour is never the only clue.
+ */
 :root {
-  --viz-surface: #ffffff;
-  --viz-grid: #e5e7eb;
-  --viz-series-1: #2a78d6;
-  --viz-series-2: #eb6834;
-  --viz-series-3: #1baf7a;
-  --viz-series-4: #eda100;
-  --viz-series-5: #e87ba4;
-  --viz-series-6: #008300;
+  --viz-surface: #fbf8f1;
+  --viz-grid: #e4dccb;
+  --viz-series-1: #2e7d5b;
+  --viz-series-2: #d98e04;
+  --viz-series-3: #3b6ea5;
+  --viz-series-4: #4a3b2a;
+  --viz-series-5: #b83a26;
+  --viz-series-6: #7b7364;
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --viz-surface: #020617;
-    --viz-grid: #1e293b;
-    --viz-series-1: #3987e5;
-    --viz-series-2: #d95926;
-    --viz-series-3: #199e70;
-    --viz-series-4: #c98500;
-    --viz-series-5: #d55181;
-    --viz-series-6: #008300;
+    --viz-surface: #1e1b16;
+    --viz-grid: #35302a;
+    --viz-series-1: #5db38c;
+    --viz-series-2: #f0b33a;
+    --viz-series-3: #6fa3dc;
+    --viz-series-4: #d8cbb0;
+    --viz-series-5: #e5806e;
+    --viz-series-6: #a89f8e;
+  }
+}
+
+/* The animated mark: the ring draws itself closed, the two rules slide in, then it wipes and repeats. */
+.zd-anim .zd-ring {
+  stroke-dasharray: 120;
+  animation: zd-ring 2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+.zd-anim .zd-rule {
+  stroke-dasharray: 56;
+}
+.zd-anim .zd-rule-1 {
+  animation: zd-rule-1 2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+.zd-anim .zd-rule-2 {
+  animation: zd-rule-2 2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+@keyframes zd-ring {
+  0% {
+    stroke-dashoffset: 120;
+  }
+  45%,
+  80% {
+    stroke-dashoffset: 0;
+  }
+  100% {
+    stroke-dashoffset: -120;
+  }
+}
+@keyframes zd-rule-1 {
+  0%,
+  35% {
+    stroke-dashoffset: 56;
+  }
+  55%,
+  82% {
+    stroke-dashoffset: 0;
+  }
+  100% {
+    stroke-dashoffset: -56;
+  }
+}
+@keyframes zd-rule-2 {
+  0%,
+  43% {
+    stroke-dashoffset: 56;
+  }
+  63%,
+  84% {
+    stroke-dashoffset: 0;
+  }
+  100% {
+    stroke-dashoffset: -56;
+  }
+}
+
+/* A small turning ring for buttons, and the sliding bar along the top while the server is slow. */
+.zd-spin {
+  animation: zd-turn 0.8s linear infinite;
+}
+.zd-bar {
+  animation: zd-slide 1.2s ease-in-out infinite;
+}
+@keyframes zd-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes zd-slide {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(300%);
+  }
+}
+
+/* Anyone who asks their device for less motion gets the finished mark and no movement. */
+@media (prefers-reduced-motion: reduce) {
+  .zd-anim .zd-ring,
+  .zd-anim .zd-rule {
+    animation: none;
+    stroke-dashoffset: 0;
+  }
+  .zd-spin {
+    animation-duration: 2.4s;
+  }
+  .zd-bar {
+    animation: none;
+    width: 100%;
+    opacity: 0.6;
   }
 }

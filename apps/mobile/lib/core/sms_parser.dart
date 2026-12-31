@@ -15,6 +15,7 @@ class ParsedPayment {
     this.accountTail,
     this.upiRef,
     this.occurredAt,
+    this.cashWithdrawal = false,
   });
 
   /// `DEBIT` or `CREDIT`.
@@ -34,6 +35,9 @@ class ParsedPayment {
   /// ISO time in India time, when the message gives a date.
   final String? occurredAt;
 
+  /// Cash taken out at an ATM: money moving to your wallet, not spending.
+  final bool cashWithdrawal;
+
   Map<String, Object> toJson() => {
         'direction': direction,
         'amountPaise': amountPaise,
@@ -44,6 +48,7 @@ class ParsedPayment {
         if (accountTail != null) 'accountTail': accountTail!,
         if (upiRef != null) 'upiRef': upiRef!,
         if (occurredAt != null) 'occurredAt': occurredAt!,
+        if (cashWithdrawal) 'cashWithdrawal': true,
       };
 
   factory ParsedPayment.fromJson(Map<String, Object?> json) => ParsedPayment(
@@ -56,6 +61,7 @@ class ParsedPayment {
         accountTail: json['accountTail'] as String?,
         upiRef: json['upiRef'] as String?,
         occurredAt: json['occurredAt'] as String?,
+        cashWithdrawal: json['cashWithdrawal'] == true,
       );
 }
 
@@ -106,6 +112,10 @@ bool senderAllowed(String sender, List<String> patterns) {
     return candidates.any(regex.hasMatch);
   });
 }
+
+/// Cash taken out at an ATM ("ATM-CASH WDL", "cash withdrawal", "withdrawn at ATM").
+final _atm =
+    RegExp(r'\b(?:atm|cash\s+(?:withdrawal|wdl))\b', caseSensitive: false);
 
 final _otp = RegExp(r'\b(?:otp|one[- ]time password|verification code)\b',
     caseSensitive: false);
@@ -269,6 +279,7 @@ SmsReading parseSms(String body) {
       accountTail: _tail.firstMatch(text)?.group(1),
       upiRef: upiRef,
       occurredAt: _findWhen(text),
+      cashWithdrawal: isDebit && _atm.hasMatch(text),
     ),
   );
 }

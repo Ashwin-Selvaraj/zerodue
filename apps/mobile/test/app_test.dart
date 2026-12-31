@@ -12,6 +12,7 @@ import 'package:zerodue/core/store.dart';
 import 'package:zerodue/platform/device_services.dart';
 import 'package:zerodue/ui/home_screen.dart';
 import 'package:zerodue/ui/pair_screen.dart';
+import 'package:zerodue/ui/payment_sheet.dart';
 
 import 'support.dart';
 
@@ -90,7 +91,7 @@ void main() {
         builder: (context, _) => HomeScreen(
           controller: controller,
           // a real web view cannot run in a widget test
-          webApp: (context, address, active, change) =>
+          webApp: (context, address, active, change, pairAgain, navigation) =>
               Text('web app at $address (active: $active)'),
         ),
       ),
@@ -106,6 +107,22 @@ void main() {
             'quickPicks': [
               {'id': 'fuel-id', 'name': 'Fuel'},
               {'id': 'food-id', 'name': 'Food & going out'},
+            ],
+          }),
+        '/categories/for-income' => json(200, {
+            'items': [
+              {'id': 'sal-id', 'name': 'Salary', 'parentId': null},
+              {'id': 'bro-id', 'name': 'From brother', 'parentId': null},
+            ],
+          }),
+        '/phone/projects' => json(200, {
+            'items': [
+              {
+                'id': 'p1',
+                'name': 'New home',
+                'kind': 'BUILD',
+                'stages': ['Foundation', 'Painting']
+              },
             ],
           }),
         '/ingest/sms' => json(200, ingestJson()),
@@ -373,7 +390,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('₹1,29,300 SHELL'), findsOneWidget);
-      expect(find.textContaining('Money received'), findsOneWidget);
+      expect(find.text('Choose a category'),
+          findsOneWidget); // for the money received
       server.requests.clear();
       await tester.tap(find.widgetWithText(ActionChip, 'Fuel'));
       await tester.runAsync(
@@ -416,6 +434,52 @@ void main() {
       final sent = server.requests
           .firstWhere((r) => r.path == '/transactions/t1/categorise');
       expect(sent.body?['categoryId'], 'gym-id');
+    });
+
+    testWidgets(
+        'More… lets you type a new category and files the payment under it',
+        (tester) async {
+      await pairDirectly();
+      server.respond = (r, b) => switch (r.url.path) {
+            '/categories/for-expenses' => json(200, {
+                'items': [
+                  {'id': 'fuel-id', 'name': 'Fuel', 'parentId': null},
+                ],
+              }),
+            '/categories/from-phone' =>
+              json(201, {'id': 'pets-id', 'name': 'Pet care'}),
+            _ => standard(r, b),
+          };
+      await tester.runAsync(controller.load);
+      await tester.pumpWidget(homeApp());
+      await tester.tap(find.text('Inbox'));
+      await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(ActionChip, 'More…'));
+      await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await tester.pumpAndSettle();
+
+      // an empty name is refused without asking the server
+      await tester.tap(find.text('Add'));
+      await tester.pumpAndSettle();
+      expect(find.text('Type a name for the new category.'), findsOneWidget);
+
+      server.requests.clear();
+      await tester.enterText(
+          find.widgetWithText(TextField, 'Add a new category'), 'Pet care');
+      await tester.tap(find.text('Add'));
+      await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await tester.pumpAndSettle();
+
+      final added =
+          server.requests.firstWhere((r) => r.path == '/categories/from-phone');
+      expect(added.body?['name'], 'Pet care');
+      final filed = server.requests
+          .firstWhere((r) => r.path == '/transactions/t1/categorise');
+      expect(filed.body?['categoryId'], 'pets-id');
     });
 
     testWidgets('More… says so when the categories cannot be loaded',
@@ -511,6 +575,136 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Where is your ZeroDue web app?'), findsOneWidget);
       expect(find.text('Cancel'), findsOneWidget);
+    });
+
+    testWidgets(
+        'tapping a notification asks what that payment was for, and files it',
+        (tester) async {
+      await pairDirectly();
+      await tester.runAsync(controller.load);
+      controller.openPayment('t1');
+      await tester.pumpWidget(homeApp(tab: AppController.tabInbox));
+      await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await tester.pumpAndSettle();
+
+      expect(find.text('What was this for?'), findsOneWidget);
+      expect(find.text('₹1,29,300 paid'), findsOneWidget);
+      expect(find.text('SHELL'), findsOneWidget);
+
+      await tester.tap(find.descendant(
+          of: find.byType(PaymentSheet),
+          matching: find.widgetWithText(ActionChip, 'Fuel')));
+      await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await tester.pumpAndSettle();
+
+      final filed = server.requests.where(
+          (r) => r.path.contains('/transactions/t1') && r.method != 'GET');
+      expect(filed, isNotEmpty);
+      expect(find.text('What was this for?'), findsNothing);
+      expect(find.text('Filed under Fuel.'), findsOneWidget);
+    });
+
+    testWidgets('a notification for a payment that is already done says so',
+        (tester) async {
+      await pairDirectly();
+      await tester.runAsync(controller.load);
+      controller.openPayment('gone');
+      await tester.pumpWidget(homeApp(tab: AppController.tabInbox));
+      await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await tester.pumpAndSettle();
+      expect(find.text('Already done'), findsOneWidget);
+    });
+
+    testWidgets('a notification for money received asks where it came from',
+        (tester) async {
+      await pairDirectly();
+      await tester.runAsync(controller.load);
+      controller.openPayment('t2');
+      await tester.pumpWidget(homeApp(tab: AppController.tabInbox));
+      await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await tester.pumpAndSettle();
+      expect(find.text('₹500 received'), findsOneWidget);
+      expect(find.text('Where did it come from?'), findsOneWidget);
+      expect(find.text('Part of a project?'), findsNothing);
+
+      server.requests.clear();
+      await tester.tap(find.descendant(
+          of: find.byType(PaymentSheet),
+          matching: find.widgetWithText(ActionChip, 'From brother')));
+      await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await tester.pumpAndSettle();
+      final sent = server.requests
+          .firstWhere((r) => r.path == '/transactions/t2/categorise');
+      expect(sent.body?['categoryId'], 'bro-id');
+      expect(find.text('Filed under From brother.'), findsOneWidget);
+    });
+
+    testWidgets('a payment can be put in a project and a stage from the sheet',
+        (tester) async {
+      await pairDirectly();
+      await tester.runAsync(controller.load);
+      controller.openPayment('t1');
+      await tester.pumpWidget(homeApp(tab: AppController.tabInbox));
+      await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await tester.pumpAndSettle();
+      expect(find.text('Part of a project?'), findsOneWidget);
+      expect(find.widgetWithText(ChoiceChip, 'Foundation'), findsNothing);
+
+      server.requests.clear();
+      await tester.tap(find.widgetWithText(ChoiceChip, 'New home'));
+      await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await tester.pumpAndSettle();
+      var tagged = server.requests
+          .lastWhere((r) => r.path == '/phone/transactions/t1/project');
+      expect(tagged.body?['projectId'], 'p1');
+
+      await tester.tap(find.widgetWithText(ChoiceChip, 'Foundation'));
+      await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await tester.pumpAndSettle();
+      tagged = server.requests
+          .lastWhere((r) => r.path == '/phone/transactions/t1/project');
+      expect(tagged.body, {'projectId': 'p1', 'stage': 'Foundation'});
+
+      await tester.tap(find.widgetWithText(ChoiceChip, 'None'));
+      await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await tester.pumpAndSettle();
+      tagged = server.requests
+          .lastWhere((r) => r.path == '/phone/transactions/t1/project');
+      expect(tagged.body, {'projectId': null});
+      expect(find.widgetWithText(ChoiceChip, 'Foundation'), findsNothing);
+    });
+
+    testWidgets(
+        'the inbox offers a project choice, and a category button for money received',
+        (tester) async {
+      await pairDirectly();
+      await tester.runAsync(controller.load);
+      await tester.pumpWidget(homeApp());
+      await tester.tap(find.text('Inbox'));
+      await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(ActionChip, 'Project…'), findsOneWidget);
+      expect(find.text('Choose a category'), findsOneWidget);
+    });
+
+    testWidgets(
+        'tapping a spending warning opens the savings page of the web app',
+        (tester) async {
+      await pairDirectly();
+      await tester.runAsync(controller.load);
+      controller.openSavings();
+      expect(controller.tab, AppController.tabApp);
+      expect(controller.webNavigation.value, '/savings');
     });
   });
 }

@@ -311,10 +311,44 @@ void main() {
       expect(plan.actions, isEmpty);
     });
 
+    test('says cash taken out at an ATM was moved to Cash, quietly', () {
+      final plan = planNotification(
+          ingestResult(status: 'POSTED', cashWithdrawal: true))!;
+      expect(plan.quiet, isTrue);
+      expect(plan.body, 'Moved to your Cash account.');
+      expect(plan.actions, isEmpty);
+    });
+
     test('offers no expense categories for money received', () {
       final plan = planNotification(ingestResult(type: 'INCOME'))!;
       expect(plan.actions, isEmpty);
       expect(plan.title, isNot(contains('What type')));
+    });
+
+    test('adds a separate warning only when the server attached one', () {
+      expect(planWarning(ingestResult()), isNull);
+      final warning = {
+        'id': '2026-11:close',
+        'level': 'close',
+        'title': '₹1,333 of spending room left',
+        'body': '90% of your room is used.',
+      };
+      final plan = planWarning(ingestResult(warning: warning))!;
+      expect(plan.warning, isTrue);
+      expect(plan.title, '₹1,333 of spending room left');
+      expect(plan.actions, isEmpty);
+      expect(isWarningPayload(plan.payload), isTrue);
+      // the same warning for a payment already seen is not shown again
+      expect(
+          planWarning(ingestResult(deduped: true, warning: warning)), isNull);
+      // the payment's own notification is unchanged
+      expect(
+          planNotification(ingestResult(warning: warning))!.warning, isFalse);
+      // a payment payload is not mistaken for a warning
+      expect(
+          isWarningPayload(planNotification(ingestResult())!.payload), isFalse);
+      expect(isWarningPayload('not json'), isFalse);
+      expect(isWarningPayload(null), isFalse);
     });
 
     test('reads buttons and payloads, and shrugs at nonsense', () {

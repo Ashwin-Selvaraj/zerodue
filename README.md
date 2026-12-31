@@ -117,7 +117,59 @@ Each message becomes a transaction waiting in **Inbox**; the phone's notificatio
 
 **One app on the phone.** The Android app's **App** tab shows the ZeroDue web app inside it, so one install gives you the whole UI plus SMS capture underneath. The pairing QR carries the web app's address (on the usual dev setup, API on `:4000` and web on `:3000`, typing the API address is enough, and the app guesses the web one). Otherwise the app asks for it, and **Captures → Web app address** changes it. You sign in once inside it and stay signed in. Back goes back a page, other websites do not open there, and the web app sees `ZeroDueApp` in its user agent. This is a prototype with known gaps: **file downloads** (CSV and encrypted backup) do not work inside the web view yet, and there is no service worker or web push over plain `http`. The debug build allows plain `http` for a home network; a release build needs an `https` address.
 
+**Income categories.** Money received can be filed under Salary, Freelance, Family support, From brother and any category you add (under **More → Categories**, or on the phone with **Another…**). For a regular amount from a family member, add it under **Bills** as **Regular income (money in)** with the From brother category: it then shows as expected income and is not mixed with your salary. Reports show income by category next to spending.
+
+**Cash from an ATM.** A "withdrawn at ATM" or "cash withdrawal" message is recorded as a **move from the bank account to your Cash account**, not as spending, so the cash is not counted twice when you spend it (add cash spending by hand with **Add**). It needs no category and never triggers a spending warning. If you have no separate Cash account, it is recorded as an ordinary expense.
+
+**Projects from the phone.** The payment sheet on the phone (tap a notification, or **Project…** in the Inbox) lists your active projects and their stages so a payment can be put in one with a tap. A trip with automatic date tagging does this for you.
+
 The message reader lives in `packages/shared/src/sms/parser.ts`; `fixtures.json` beside it is the list of messages and expected results that the Android app's Dart copy must also pass. The example messages are modelled on typical bank formats, not copied from real ones: paste a few of yours into **Test a message** and add any that read wrong as fixtures.
+
+## Look and feel
+
+The theme is warm paper and dark ink with one bottle green, a marigold accent and a vermilion for "overdue" (see `apps/web/tailwind.config.ts`; the same colours are in `apps/mobile/lib/ui/theme.dart`). Headings and big amounts are set in **Newsreader** and everything else in **Schibsted Grotesk**. Both are open-licence (SIL OFL, licence files beside the fonts), bundled in the apps rather than fetched from Google, and checked to contain the ₹ sign and tabular figures. Chart colours were checked for colour-blind readers, and every chart slice and series is also labelled.
+
+The logo is a zero sitting on the double rule an accountant draws under a final total. The drawings are in `docs/brand/` (private): `zerodue-mark.svg`, `zerodue-icon.svg` (the app icon), a dark version and a one-colour version. The web icon and the Android adaptive launcher icon (with a themed-icon layer for Android 13 and later) use it.
+
+**Loaders.** The mark animates as the loader: the ring draws itself closed, the two rules slide in, then it wipes and repeats. It shows while the app opens, while a screen loads, and on the sign-in screen while you wait. Any request to the server that takes longer than 0.4 seconds shows a thin bar along the top, and one that takes longer than 2.5 seconds also shows the mark with "Still working…". Background syncing does not trigger either, so it never looks like you have to wait. Buttons show a small spinner while they save. Everything holds still for people who set their device to reduce motion. On the phone, the same mark shows while the app and its first screen open.
+
+## Savings plan and spending warnings
+
+**More → Savings plan.** Say what income you expect each month and, optionally, how much you want to save by when (for example ₹1,00,000 in 6 months). The monthly amount is the remaining target divided by the months left, rounded up: ₹1,00,000 over 6 months is ₹16,667 a month, not ₹18,000.
+
+The app then works on the "pay yourself first" rule, with plain arithmetic and no prediction:
+
+- **Spending room** = expected income − bills and EMIs due this month − the amount to set aside.
+- **Left to spend** = the room − what you have spent so far. Under it is a daily pace: what is left divided by the days left, rounded down. It shows on **Home** and on the Savings screen.
+- Bills, EMIs, loan payments, transfers, goal contributions, one-off purchases (tick "One-off purchase" when adding) and projects you keep apart are not counted as everyday spending. Uncategorised payments are counted.
+- **Your month** can start on the 1st or on your salary day.
+- If income does not cover bills plus the savings amount, it says so instead of showing a negative allowance.
+
+**Warnings.** You choose how early (Off, Relaxed, Balanced, Early). Balanced warns once at 75% and once at 90% of the room, at 100%, and early if the pace so far points past the room (from the 7th day). A payment that crosses several levels sends only the highest, each level is sent once a month, a refund that brings spending back down re-arms it, and after going over there is at most a weekly reminder, twice a month, after at least ₹500 of new spending. The Android app shows the warning as its own notification on a separate channel (silent between 22:00 and 08:00), apart from the "what was this for?" one, and tapping it opens the Savings screen. "Warn me on every payment once most of my room is used" is available but off by default, because frequent alerts get ignored. The thresholds, wording and caps are design choices, not research results; see `docs/reports` (private) for what the research did and did not support.
+
+## Projects: a car, a home build, a trip
+
+**More → Projects.** A project collects the spending you tag to it and compares it with a budget. Start from a template (build a home: 14 stages from land to contingency; buy a car; plan a trip) or a blank one. Each stage has a budget, an amount you have agreed to pay (a quote or contract) and the amount spent, so you can see what is still to pay. Tag a payment when you add it (including cash, which is always entered by hand) or later when editing it; the project page lists everything by stage and category and has an **Add spending** button.
+
+- **Trips** can tag automatically: spending inside the start and end dates goes to the trip, if exactly one such project covers the date. If two overlap it asks you instead of guessing. This also applies to captured payments, on the server.
+- A project does **not** count in your monthly spending room unless you tick that, so a car or a house does not wreck your month.
+- Deleting a project keeps the spending and removes the tag. Closed projects stay readable. CSV export has Project and Stage columns, and backups include projects.
+- Not built: home-loan disbursements by stage (not needed if the money comes from a gold loan, which the Loans feature already covers), and cost per kilometre for a car.
+- Each amount is stored as a 32-bit number of paise, so a single figure tops out near ₹2.14 crore.
+
+### Splitting costs with other people
+
+Open a project and choose **Split costs with others**. You are the only one who needs the app: everyone else is just a name (with an optional UPI id kept on your account). Add the shared expenses as they happen: what it was for, the amount, who paid (one person or several), and how it is split: **equally, by shares, by percentage or by exact amounts**. A live preview shows what each person owes, and an expense that does not add up (percentages that are not 100%, exact amounts that are short) is explained and not saved.
+
+- Shares are always whole paise that add up exactly to the total; the leftover paise are given by the largest-remainder method with a fixed tie-break, so the same data always gives the same split.
+- **Where everyone stands** shows what each person paid, their share and the balance. **Settle up** lists the fewest payments that square everyone (an exact search for groups up to 15 people, never more than one fewer payment than people) or, on request, who owes whom expense by expense.
+- For each payment you can copy a message to send, or open your UPI app with the amount filled in. ZeroDue never moves money: the link only opens your UPI app and you confirm there. **Mark settled** records it (a smaller amount counts as a part payment); a mistaken one is undone, never edited.
+- **Your side** shows what the trip really cost you (your own share) next to what you paid out of pocket, so a trip you fronted for everyone does not look like your spending. Payments you already recorded in this project (including captured SMS) can be added to the split with **Split this**.
+- Editing or deleting an expense changes the answer immediately, because balances and the settle-up list are always worked out again from what is recorded. Deleted expenses are kept, marked as deleted. The whole trip is stored in one record, so if two devices edit the same trip at the same moment the later save wins.
+
+## Credit cards
+
+**More → Credit cards.** Banks do not generate the statement on the same day every month, so you give a window (say the 20th to the 24th) and the bill due day instead of an exact date. Spending before the window goes on this month's bill and after it on the next. Inside the window it stays on this month's bill until you confirm the real statement date, after which later spending goes to the next bill. The page asks once a month, lists each bill with its amount and due date, and applies payments (transfers to the card) to the oldest bill first. Not built: a prompt on the phone, and reading a "statement generated" SMS.
 
 ## Export, backup and app lock
 

@@ -22,7 +22,7 @@ export default function GlobalError({ reset }: { error: Error; reset: () => void
               width: '100%',
               borderRadius: 12,
               border: 0,
-              background: '#0f766e',
+              background: '#1F4D3C',
               color: 'white',
               fontSize: 16,
             }}

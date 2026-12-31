@@ -10,6 +10,46 @@ class QuickPick {
       QuickPick(json['id']! as String, json['name']! as String);
 }
 
+/// A spending warning the server attached to a payment: the savings room is nearly or fully used.
+class SpendingWarning {
+  const SpendingWarning({
+    required this.id,
+    required this.level,
+    required this.title,
+    required this.body,
+  });
+
+  /// Stable per cycle and level, so a repeat replaces the earlier notification.
+  final String id;
+
+  /// `headsUp`, `close` or `over`.
+  final String level;
+  final String title;
+  final String body;
+
+  factory SpendingWarning.fromJson(Map<String, Object?> json) =>
+      SpendingWarning(
+        id: json['id']! as String,
+        level: json['level']! as String,
+        title: json['title']! as String,
+        body: json['body']! as String,
+      );
+}
+
+/// An active project (a car, a home build, a trip) a payment can be put in.
+class PhoneProject {
+  const PhoneProject(this.id, this.name, this.stages);
+  final String id;
+  final String name;
+  final List<String> stages;
+
+  factory PhoneProject.fromJson(Map<String, Object?> json) => PhoneProject(
+        json['id']! as String,
+        json['name']! as String,
+        (json['stages']! as List<Object?>).cast<String>(),
+      );
+}
+
 /// What the server says about a captured payment.
 class IngestResult {
   const IngestResult({
@@ -20,6 +60,8 @@ class IngestResult {
     required this.categoryId,
     required this.quickPicks,
     required this.title,
+    this.warning,
+    this.cashWithdrawal = false,
   });
 
   final String transactionId;
@@ -38,6 +80,12 @@ class IngestResult {
   /// For the notification: "₹450 paid to SHELL".
   final String title;
 
+  /// Set when this payment used up part of the monthly spending room.
+  final SpendingWarning? warning;
+
+  /// Cash taken out at an ATM, recorded as a move to the Cash account.
+  final bool cashWithdrawal;
+
   factory IngestResult.fromJson(Map<String, Object?> json) => IngestResult(
         transactionId: json['transactionId']! as String,
         type: json['type']! as String,
@@ -48,6 +96,11 @@ class IngestResult {
             .map((q) => QuickPick.fromJson((q! as Map).cast<String, Object?>()))
             .toList(),
         title: json['title']! as String,
+        cashWithdrawal: json['cashWithdrawal'] == true,
+        warning: json['warning'] == null
+            ? null
+            : SpendingWarning.fromJson(
+                (json['warning']! as Map).cast<String, Object?>()),
       );
 }
 

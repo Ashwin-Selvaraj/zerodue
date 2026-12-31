@@ -58,10 +58,11 @@ export function exportFilename(kind: string, extension: string, now: Date): stri
 
 export async function transactionsCsv(range: ExportRange, now: Date): Promise<string> {
   const db = getDb();
-  const [transactions, accounts, categories] = await Promise.all([
+  const [transactions, accounts, categories, projects] = await Promise.all([
     db.transactions.toArray(),
     db.accounts.toArray(),
     db.categories.toArray(),
+    db.projects.toArray(),
   ]);
   const { from, to } = rangeDates(range, now);
   const chosen = transactions.filter((t) => {
@@ -72,6 +73,7 @@ export async function transactionsCsv(range: ExportRange, now: Date): Promise<st
   return transactionsToCsv(chosen as CsvTransaction[], {
     accounts: new Map(accounts.map((a) => [a.id, a.name])),
     categories: new Map(categories.map((c) => [c.id, c.name])),
+    projects: new Map(projects.map((p) => [p.id, p.name])),
   });
 }
 

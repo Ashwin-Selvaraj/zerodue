@@ -10,6 +10,7 @@ import { pickableCategories } from '@/lib/categories';
 import { useAccounts, useCategories } from '@/lib/queries';
 import { messageFor } from '@/lib/errors';
 import { createRecurringItem } from '@/lib/repo';
+import { Spinner } from '@/components/loading';
 
 const REMINDERS: Record<string, number[]> = { none: [], one: [1], two: [3, 1] };
 
@@ -175,7 +176,14 @@ export default function NewBillPage() {
           </p>
         )}
         <button type="submit" className={ui.primary} disabled={busy}>
-          {busy ? 'Saving…' : 'Save bill'}
+          {busy ? (
+            <>
+              <Spinner />
+              Saving…
+            </>
+          ) : (
+            'Save bill'
+          )}
         </button>
       </form>
     </main>

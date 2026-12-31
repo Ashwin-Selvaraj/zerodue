@@ -9,6 +9,7 @@ import { typedToPaise } from '@/lib/amount';
 import { useRecurringItem } from '@/lib/queries';
 import { messageFor } from '@/lib/errors';
 import { deleteRecurringItem, saveRecord, setAmountFrom } from '@/lib/repo';
+import { Loading } from '@/components/loading';
 
 export default function BillDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -19,9 +20,7 @@ export default function BillDetailPage() {
   if (data === undefined) {
     return (
       <main className={ui.page}>
-        <p className={ui.muted} role="status">
-          Loading…
-        </p>
+        <Loading />
       </main>
     );
   }

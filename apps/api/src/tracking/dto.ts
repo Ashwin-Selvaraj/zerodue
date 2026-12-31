@@ -50,6 +50,9 @@ import {
   transactionPatchSchema,
   transactionQuerySchema,
   transactionSchema,
+  projectInputSchema,
+  projectPatchSchema,
+  projectSchema,
 } from '@zerodue/shared';
 import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
@@ -116,3 +119,7 @@ export class AllocationRulePatchDto extends createZodDto(allocationRulePatchSche
 export class AllocationRuleDto extends createZodDto(allocationRuleSchema) {}
 
 export class CategoriseDto extends createZodDto(categoriseSchema) {}
+
+export class ProjectInputDto extends createZodDto(projectInputSchema) {}
+export class ProjectPatchDto extends createZodDto(projectPatchSchema) {}
+export class ProjectDto extends createZodDto(projectSchema) {}

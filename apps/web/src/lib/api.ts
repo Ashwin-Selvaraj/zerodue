@@ -1,4 +1,5 @@
 import type { AuthResponse } from '@zerodue/shared';
+import { trackBusy } from './busy';
 
 /** The server answered with a non-2xx status. */
 export class ApiError extends Error {
@@ -38,13 +39,15 @@ function baseUrl(): string {
 
 async function send(
   path: string,
-  init: RequestInit & { token?: string | null },
+  init: RequestInit & { token?: string | null; quiet?: boolean },
 ): Promise<Response> {
   const headers = new Headers(init.headers);
   if (init.body !== undefined) headers.set('Content-Type', 'application/json');
   if (init.token) headers.set('Authorization', `Bearer ${init.token}`);
   try {
-    return await fetch(`${baseUrl()}${path}`, { ...init, headers, credentials: 'include' });
+    const { quiet, ...rest } = init;
+    const call = fetch(`${baseUrl()}${path}`, { ...rest, headers, credentials: 'include' });
+    return await (quiet ? call : trackBusy(call));
   } catch {
     throw new NetworkError();
   }
@@ -115,11 +118,13 @@ interface RequestOptions {
   body?: unknown;
   /** Skip the bearer token and the silent refresh (login/register). */
   anonymous?: boolean;
+  /** Background work: do not show the "waiting" indicator while it runs. */
+  quiet?: boolean;
 }
 
 export async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
-  const { method = 'GET', body, anonymous = false } = options;
-  const init = { method, body: body === undefined ? undefined : JSON.stringify(body) };
+  const { method = 'GET', body, anonymous = false, quiet = false } = options;
+  const init = { method, body: body === undefined ? undefined : JSON.stringify(body), quiet };
 
   let res = await send(path, { ...init, token: anonymous ? null : accessToken });
   if (res.status === 401 && !anonymous) {

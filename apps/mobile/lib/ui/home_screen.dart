@@ -4,6 +4,7 @@ import '../app_controller.dart';
 import '../core/models.dart';
 import 'captures_tab.dart';
 import 'inbox_tab.dart';
+import 'payment_sheet.dart';
 import 'test_tab.dart';
 import 'web_tab.dart';
 
@@ -24,6 +25,7 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   bool _changingAddress = false;
+  bool _sheetOpen = false;
 
   AppController get c => widget.controller;
 
@@ -50,11 +52,33 @@ class _HomeScreenState extends State<HomeScreen> {
       address,
       c.tab == AppController.tabApp,
       () => setState(() => _changingAddress = true),
+      c.unpair,
+      c.webNavigation,
     );
+  }
+
+  /// A tapped notification asked about a payment: open the sheet for it, once.
+  void _openRequestedPayment() {
+    if (_sheetOpen || c.paymentToOpen == null) return;
+    _sheetOpen = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      final id = c.takePaymentToOpen();
+      if (id == null || !mounted) {
+        _sheetOpen = false;
+        return;
+      }
+      final result = await showPaymentSheet(context, c, id);
+      _sheetOpen = false;
+      if (result != null && mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(result.message)));
+      }
+    });
   }
 
   @override
   Widget build(BuildContext context) {
+    _openRequestedPayment();
     final onApp = c.tab == AppController.tabApp;
     final other = switch (c.tab) {
       AppController.tabCaptures => CapturesTab(

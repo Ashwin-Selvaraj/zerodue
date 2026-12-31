@@ -196,11 +196,11 @@ describe('csv', () => {
     );
     const lines = csv.trim().split('\r\n');
     expect(lines[0]).toBe(
-      'Date,Time,Type,Amount (INR),Account,To account,Category,Merchant,Note,Tags,Source,Status',
+      'Date,Time,Type,Amount (INR),Account,To account,Category,Merchant,Note,Tags,Source,Status,Project,Stage',
     );
-    expect(lines[1]).toBe('2026-11-01,10:00,TRANSFER,10.00,Salary,Cash,,,,,MANUAL,POSTED');
+    expect(lines[1]).toBe('2026-11-01,10:00,TRANSFER,10.00,Salary,Cash,,,,,MANUAL,POSTED,,');
     expect(lines[2]).toBe(
-      '2026-11-05,00:30,EXPENSE,450.00,Salary,,Fuel,"SHELL, Indiranagar",,car fuel,SMS,POSTED',
+      '2026-11-05,00:30,EXPENSE,450.00,Salary,,Fuel,"SHELL, Indiranagar",,car fuel,SMS,POSTED,,',
     );
   });
 
@@ -220,6 +220,44 @@ describe('csv', () => {
       ],
       { accounts: new Map(), categories: new Map() },
     );
-    expect(csv.trim().split('\r\n')[1]).toBe('2026-11-01,10:00,INCOME,1.00,,,,,,,MANUAL,POSTED');
+    expect(csv.trim().split('\r\n')[1]).toBe('2026-11-01,10:00,INCOME,1.00,,,,,,,MANUAL,POSTED,,');
+  });
+});
+
+describe('transaction CSV with projects', () => {
+  it('names the project and stage, and leaves them blank when there are none', () => {
+    const csv = transactionsToCsv(
+      [
+        {
+          type: 'EXPENSE',
+          amountPaise: 250_000,
+          occurredAt: '2027-03-12T04:30:00Z',
+          accountId: 'a',
+          source: 'MANUAL',
+          status: 'POSTED',
+          projectId: 'p',
+          projectStage: 'Foundation',
+        },
+        {
+          type: 'EXPENSE',
+          amountPaise: 1_000,
+          occurredAt: '2027-03-13T04:30:00Z',
+          accountId: 'a',
+          source: 'MANUAL',
+          status: 'POSTED',
+          projectId: 'gone',
+        },
+      ],
+      {
+        accounts: new Map([['a', 'Cash']]),
+        categories: new Map(),
+        projects: new Map([['p', 'New home']]),
+      },
+    );
+    const lines = csv.trim().split('\r\n');
+    expect(lines[1]).toBe(
+      '2027-03-12,10:00,EXPENSE,2500.00,Cash,,,,,,MANUAL,POSTED,New home,Foundation',
+    );
+    expect(lines[2]).toBe('2027-03-13,10:00,EXPENSE,10.00,Cash,,,,,,MANUAL,POSTED,,');
   });
 });

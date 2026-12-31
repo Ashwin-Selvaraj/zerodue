@@ -4,12 +4,14 @@ import { formatINR, toRupees } from '@zerodue/shared';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
+import { ProjectPicker } from '@/components/project-picker';
 import { ui } from '@/components/ui';
 import { typedToPaise } from '@/lib/amount';
 import { pickableCategories } from '@/lib/categories';
 import { useAccounts, useCategories, useTransaction } from '@/lib/queries';
 import { messageFor } from '@/lib/errors';
 import { deleteTransaction, updateTransaction } from '@/lib/repo';
+import { Loading } from '@/components/loading';
 
 /** `datetime-local` wants the browser's local time without a zone. */
 function toLocalInput(iso: string): string {
@@ -31,6 +33,9 @@ export default function EditTransactionPage() {
   const [merchant, setMerchant] = useState('');
   const [note, setNote] = useState('');
   const [when, setWhen] = useState('');
+  const [projectId, setProjectId] = useState('');
+  const [projectStage, setProjectStage] = useState('');
+  const [oneOff, setOneOff] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
 
@@ -43,6 +48,9 @@ export default function EditTransactionPage() {
     setMerchant(transaction.merchant ?? '');
     setNote(transaction.note ?? '');
     setWhen(toLocalInput(transaction.occurredAt));
+    setProjectId(transaction.projectId ?? '');
+    setProjectStage(transaction.projectStage ?? '');
+    setOneOff(Boolean(transaction.oneOff));
     setReady(true);
   }, [transaction, ready]);
 
@@ -54,9 +62,7 @@ export default function EditTransactionPage() {
   if (transaction === undefined) {
     return (
       <main className={ui.page}>
-        <p className={ui.muted} role="status">
-          Loading…
-        </p>
+        <Loading />
       </main>
     );
   }
@@ -86,6 +92,9 @@ export default function EditTransactionPage() {
         merchant: merchant.trim() || null,
         note: note.trim() || null,
         occurredAt: new Date(when).toISOString(),
+        projectId: projectId || null,
+        projectStage: projectId ? projectStage || null : null,
+        oneOff,
       });
       router.replace('/transactions');
     } catch (e) {
@@ -162,6 +171,32 @@ export default function EditTransactionPage() {
         Note
         <input className={ui.input} value={note} onChange={(e) => setNote(e.target.value)} />
       </label>
+      {transaction.type === 'EXPENSE' && (
+        <>
+          <ProjectPicker
+            projectId={projectId}
+            stage={projectStage}
+            onChange={(id, stage) => {
+              setProjectId(id);
+              setProjectStage(stage);
+            }}
+          />
+          <label className="flex min-h-11 items-start gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={oneOff}
+              onChange={(e) => setOneOff(e.target.checked)}
+              className="mt-1 h-5 w-5"
+            />
+            <span>
+              One-off purchase
+              <span className={ui.muted + ' block'}>
+                Leave it out of this month&apos;s spending room.
+              </span>
+            </span>
+          </label>
+        </>
+      )}
       <label className={ui.label}>
         Date and time
         <input

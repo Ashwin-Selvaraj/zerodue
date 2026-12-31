@@ -16,6 +16,7 @@ export const parsedPaymentSchema = z.object({
   upiRef: z.string().trim().min(6).max(40).optional(),
   occurredAt: instantSchema.optional(),
   channel: z.enum(['SMS_BANK', 'SMS_UPI']),
+  cashWithdrawal: z.boolean().optional(),
   confidence: z.number().min(0).max(1),
 });
 export type ParsedPaymentDto = z.infer<typeof parsedPaymentSchema>;
@@ -49,6 +50,17 @@ export const ingestResultSchema = z.object({
   quickPicks: z.array(quickPickSchema),
   /** For the notification: "₹450 paid to Shell". */
   title: z.string(),
+  /** The payment was cash taken out at an ATM, recorded as a move to the Cash account. */
+  cashWithdrawal: z.boolean().optional(),
+  /** A spending warning to show as its own notification, when this payment crossed a level. */
+  warning: z
+    .object({
+      id: z.string(),
+      level: z.enum(['headsUp', 'close', 'over']),
+      title: z.string(),
+      body: z.string(),
+    })
+    .nullish(),
 });
 export type IngestResult = z.infer<typeof ingestResultSchema>;
 

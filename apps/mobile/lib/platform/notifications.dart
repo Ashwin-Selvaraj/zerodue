@@ -26,8 +26,40 @@ class NotificationService {
     _ready = true;
   }
 
-  static Future<void> show(NotificationPlan plan) async {
+  static const _warningChannelId = 'spending_warnings';
+
+  /// Quiet hours: from 22:00 to 08:00 a warning arrives without sound instead of being held back.
+  static bool inQuietHours(DateTime now) => now.hour >= 22 || now.hour < 8;
+
+  static Future<void> show(NotificationPlan plan, {DateTime? now}) async {
     if (!_ready) await init();
+    if (plan.warning) {
+      final quiet = inQuietHours(now ?? DateTime.now());
+      await _plugin.show(
+        id: plan.id,
+        title: plan.title,
+        body: plan.body,
+        payload: plan.payload,
+        notificationDetails: NotificationDetails(
+          android: AndroidNotificationDetails(
+            _warningChannelId,
+            'Spending warnings',
+            channelDescription:
+                'Tells you when you are close to using up your monthly spending room',
+            importance: Importance.defaultImportance,
+            priority: quiet ? Priority.low : Priority.defaultPriority,
+            playSound: !quiet,
+            enableVibration: !quiet,
+            onlyAlertOnce: true,
+            autoCancel: true,
+            visibility: NotificationVisibility.private,
+            category: AndroidNotificationCategory.status,
+            styleInformation: BigTextStyleInformation(plan.body),
+          ),
+        ),
+      );
+      return;
+    }
     await _plugin.show(
       id: plan.id,
       title: plan.title,
@@ -71,6 +103,18 @@ class NotificationService {
         ),
       ),
     );
+  }
+
+  /// The payload of the notification that opened the app from closed, or null.
+  static Future<String?> launchPayload() async {
+    final details = await _plugin.getNotificationAppLaunchDetails();
+    if (details == null || !details.didNotificationLaunchApp) return null;
+    final response = details.notificationResponse;
+    final action = response?.actionId;
+    if (action != null && action.isNotEmpty) {
+      return null;
+    }
+    return response?.payload;
   }
 
   static Future<bool> allowed() async {
